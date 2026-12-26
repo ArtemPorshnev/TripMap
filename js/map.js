@@ -891,75 +891,214 @@
   }
 
   /**
-   * Locates traveler via browser GPS, draws pulsing blue dot + accuracy halo, and returns distance to Stop 1.
+   * Requests browser geolocation via watchPosition so transient macOS CoreLocation
+   * warm-up errors (kCLErrorLocationUnknown / code 2) don't immediately abort before Wi-Fi scan finishes.
    */
-  function locateUserGps() {
+  function requestBrowserPosition(options) {
     return new Promise((resolve, reject) => {
-      if (!mapInstance || !navigator.geolocation) {
-        reject(new Error("Geolocation unavailable"));
-        return;
-      }
+      let settled = false;
+      let watchId = null;
+      let graceTimer = null;
 
-      navigator.geolocation.getCurrentPosition(
+      const finish = (fn, payload) => {
+        if (settled) return;
+        settled = true;
+        if (graceTimer) clearTimeout(graceTimer);
+        if (watchId !== null) {
+          try {
+            navigator.geolocation.clearWatch(watchId);
+          } catch (_) {
+            // Ignore
+          }
+        }
+        fn(payload);
+      };
+
+      watchId = navigator.geolocation.watchPosition(
         (pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          gpsLayer.clearLayers();
-
-          if (accuracy && accuracy < 15000) {
-            L.circle([latitude, longitude], {
-              radius: accuracy,
-              color: "#2563eb",
-              weight: 1,
-              fillColor: "#3b82f6",
-              fillOpacity: 0.14,
-              interactive: false
-            }).addTo(gpsLayer);
-          }
-
-          const i18n = window.TripI18n;
-          const label = i18n ? i18n.t("youAreHere") : "Your current GPS location";
-
-          const userMarker = L.marker([latitude, longitude], {
-            icon: L.divIcon({
-              className: "gps-dot-wrapper",
-              html: '<span class="gps-dot"><span class="gps-dot__pulse"></span></span>',
-              iconSize: [22, 22],
-              iconAnchor: [11, 11]
-            }),
-            zIndexOffset: 1500
-          })
-            .bindTooltip(escapeHtml(label), {
-              direction: "top",
-              className: "stop-tooltip"
-            })
-            .addTo(gpsLayer);
-
-          mapInstance.flyTo([latitude, longitude], Math.max(mapInstance.getZoom(), 12), {
-            duration: 0.7
-          });
-          userMarker.openTooltip();
-
-          let distToFirstKm = null;
-          if (activeTrip && Array.isArray(activeTrip.stops) && activeTrip.stops.length > 0) {
-            const sorted = [...activeTrip.stops].sort(
-              (a, b) => (a.order || 0) - (b.order || 0)
-            );
-            distToFirstKm = haversineKm(
-              latitude,
-              longitude,
-              sorted[0].lat,
-              sorted[0].lng
-            );
-          }
-
-          resolve({ lat: latitude, lng: longitude, distToFirstKm });
+          finish(resolve, pos);
         },
         (err) => {
-          reject(err);
+          // Permission denied (code 1) will not recover on retry — fail immediately
+          if (err && err.code === 1) {
+            finish(reject, err);
+            return;
+          }
+          // For transient POSITION_UNAVAILABLE (code 2) during CoreLocation Wi-Fi warm-up,
+          // wait briefly (2.5s) in case a valid fix arrives right after
+          if (!graceTimer) {
+            graceTimer = setTimeout(() => {
+              finish(reject, err);
+            }, 2500);
+          }
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        options
       );
     });
+  }
+
+  /**
+   * Fallback city-level IP location (used ONLY when user granted permission, i.e., code !== 1,
+   * but desktop/Mac hardware lacks GPS chip or Wi-Fi triangulation).
+   */
+  async function fetchApproximateIpLocation() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch("https://get.geojs.io/v1/ip/geo.json", {
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(`GeoJS status ${res.status}`);
+      const data = await res.json();
+      const latitude = Number(data.latitude);
+      const longitude = Number(data.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        throw new Error("Invalid GeoJS coordinates");
+      }
+      return {
+        coords: {
+          latitude,
+          longitude,
+          accuracy: 3500
+        },
+        approximate: true
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function renderUserLocationOnMap(latitude, longitude, accuracy, isApproximate) {
+    gpsLayer.clearLayers();
+
+    const radius = accuracy && accuracy < 25000 ? accuracy : isApproximate ? 3500 : 0;
+    if (radius > 0) {
+      L.circle([latitude, longitude], {
+        radius,
+        color: "#2563eb",
+        weight: 1,
+        fillColor: "#3b82f6",
+        fillOpacity: isApproximate ? 0.1 : 0.15,
+        interactive: false
+      }).addTo(gpsLayer);
+    }
+
+    const i18n = window.TripI18n;
+    const labelKey = isApproximate ? "youAreHereApprox" : "youAreHere";
+    const label = i18n
+      ? i18n.t(labelKey)
+      : isApproximate
+      ? "Approximate network location"
+      : "Your current GPS location";
+
+    const userMarker = L.marker([latitude, longitude], {
+      icon: L.divIcon({
+        className: "gps-dot-wrapper",
+        html: '<span class="gps-dot"><span class="gps-dot__pulse"></span></span>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      }),
+      zIndexOffset: 1500
+    })
+      .bindTooltip(escapeHtml(label), {
+        direction: "top",
+        className: "stop-tooltip"
+      })
+      .addTo(gpsLayer);
+
+    const targetZoom = isApproximate
+      ? Math.max(mapInstance.getZoom(), 11)
+      : Math.max(mapInstance.getZoom(), 13);
+
+    mapInstance.flyTo([latitude, longitude], targetZoom, {
+      duration: 0.7
+    });
+    userMarker.openTooltip();
+
+    let distToFirstKm = null;
+    if (activeTrip && Array.isArray(activeTrip.stops) && activeTrip.stops.length > 0) {
+      const sorted = [...activeTrip.stops].sort(
+        (a, b) => (a.order || 0) - (b.order || 0)
+      );
+      distToFirstKm = haversineKm(latitude, longitude, sorted[0].lat, sorted[0].lng);
+    }
+
+    return {
+      lat: latitude,
+      lng: longitude,
+      distToFirstKm,
+      approximate: Boolean(isApproximate)
+    };
+  }
+
+  /**
+   * Locates traveler via multi-stage GPS -> OS Wi-Fi -> Network fallback:
+   * - Mobile/touch devices try high-accuracy GPS first, then fall back to standard network positioning.
+   * - Desktop/macOS devices (which lack GPS chips and often fail when enableHighAccuracy is true)
+   *   try enableHighAccuracy: false first, then retry, and if OS hardware positioning is unavailable
+   *   (code 2/3 after permission is allowed), fall back to approximate GeoJS network location.
+   */
+  async function locateUserGps() {
+    if (!mapInstance || !navigator.geolocation) {
+      const err = new Error("Geolocation unavailable");
+      err.code = 2;
+      throw err;
+    }
+
+    const isTouchDevice = Number(navigator.maxTouchPoints) > 0;
+    const primaryOpts = isTouchDevice
+      ? { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      : { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 };
+    const secondaryOpts = isTouchDevice
+      ? { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 }
+      : { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 };
+
+    let lastErr = null;
+
+    try {
+      const pos = await requestBrowserPosition(primaryOpts);
+      return renderUserLocationOnMap(
+        pos.coords.latitude,
+        pos.coords.longitude,
+        pos.coords.accuracy,
+        false
+      );
+    } catch (err1) {
+      lastErr = err1;
+      // Do not bypass if user/OS explicitly denied permission (code 1)
+      if (err1 && err1.code === 1) {
+        throw err1;
+      }
+    }
+
+    try {
+      const pos2 = await requestBrowserPosition(secondaryOpts);
+      return renderUserLocationOnMap(
+        pos2.coords.latitude,
+        pos2.coords.longitude,
+        pos2.coords.accuracy,
+        false
+      );
+    } catch (err2) {
+      lastErr = err2;
+      if (err2 && err2.code === 1) {
+        throw err2;
+      }
+    }
+
+    // Permission was granted (code 2 POSITION_UNAVAILABLE or code 3 TIMEOUT),
+    // e.g. desktop Mac without GPS chip / Wi-Fi off -> provide approximate network location
+    try {
+      const approx = await fetchApproximateIpLocation();
+      return renderUserLocationOnMap(
+        approx.coords.latitude,
+        approx.coords.longitude,
+        approx.coords.accuracy,
+        true
+      );
+    } catch (_) {
+      throw lastErr || new Error("Position unavailable");
+    }
   }
 
   /**

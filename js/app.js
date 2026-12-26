@@ -709,7 +709,7 @@
     }
   }
 
-  function showToast(message) {
+  function showToast(message, durationMs = 2600) {
     if (!els.toast) return;
     els.toast.textContent = message;
     els.toast.hidden = false;
@@ -721,7 +721,7 @@
       setTimeout(() => {
         els.toast.hidden = true;
       }, 220);
-    }, 2400);
+    }, durationMs);
   }
 
   async function shareActiveTrip() {
@@ -1590,7 +1590,7 @@
     if (els.myLocationBtn) {
       els.myLocationBtn.addEventListener("click", async () => {
         const i18n = window.TripI18n;
-        showToast(i18n.t("locatingToast"));
+        showToast(i18n.t("locatingToast"), 4000);
         try {
           const res = await window.TripMapView.locateUserGps();
           if (res && typeof res.distToFirstKm === "number") {
@@ -1598,10 +1598,28 @@
               res.distToFirstKm >= 10
                 ? String(Math.round(res.distToFirstKm))
                 : res.distToFirstKm.toFixed(1);
-            showToast(i18n.t("distanceFromMeet", d));
+            const msgKey = res.approximate
+              ? "approxDistanceFromMeet"
+              : "distanceFromMeet";
+            showToast(i18n.t(msgKey, d), 3600);
+          } else if (res) {
+            showToast(
+              i18n.t(res.approximate ? "youAreHereApprox" : "youAreHere"),
+              3000
+            );
           }
-        } catch (_) {
-          showToast(i18n.t("locationDeniedToast"));
+        } catch (err) {
+          if (window.location.protocol === "file:") {
+            showToast(i18n.t("locationFileProtocolToast"), 5200);
+          } else if (err && err.code === 1) {
+            const isMac = /Mac/i.test(navigator.userAgent || "");
+            showToast(
+              i18n.t(isMac ? "locationMacOsToast" : "locationDeniedToast"),
+              5500
+            );
+          } else {
+            showToast(i18n.t("locationUnavailableToast"), 4500);
+          }
         }
       });
     }

@@ -64,10 +64,18 @@
       packingReset: "Uncheck all",
       tipsTitle: "Traveler Tips",
       myLocation: "My GPS",
-      locatingToast: "Finding your GPS location...",
-      locationDeniedToast: "Could not access GPS location.",
+      locatingToast: "Finding your location...",
+      locationDeniedToast: "Location permission denied in browser settings.",
+      locationMacOsToast:
+        "Location blocked by macOS: enable your browser in System Settings → Privacy & Security → Location Services (and keep Wi-Fi on).",
+      locationFileProtocolToast:
+        "Browser GPS requires HTTPS or localhost—open your live GitHub Pages link.",
+      locationUnavailableToast:
+        "Could not determine location—check that Wi-Fi / Location Services are turned on.",
       distanceFromMeet: "{0} km from Stop 1",
+      approxDistanceFromMeet: "Approx. location • {0} km from Stop 1",
       youAreHere: "Your current GPS location",
+      youAreHereApprox: "Approximate network location",
       builderOpenBtn: "+ Trip Builder",
       builderTitle: "Visual Trip Builder",
       builderSubtitle: "Create or edit a trip visually, preview it live, and export trips.json",
@@ -160,10 +168,18 @@
       packingReset: "איפוס סימונים",
       tipsTitle: "טיפים חשובים למטיילים",
       myLocation: "המיקום שלי",
-      locatingToast: "מאתר מיקום GPS...",
-      locationDeniedToast: "לא ניתן לגשת למיקום ה-GPS.",
+      locatingToast: "מאתר את המיקום שלך...",
+      locationDeniedToast: "הרשאת המיקום חסומה בהגדרות הדפדפן.",
+      locationMacOsToast:
+        "המיקום חסום ב-macOS: הפעילו את הדפדפן ב-System Settings → Privacy & Security → Location Services (ודאו שה-Wi-Fi דלוק).",
+      locationFileProtocolToast:
+        "שירותי מיקום דורשים HTTPS או localhost – פתחו את הקישור החי ב-GitHub Pages.",
+      locationUnavailableToast:
+        "לא ניתן לאתר מיקום – ודאו ש-Wi-Fi ושירותי המיקום מופעלים במכשיר.",
       distanceFromMeet: "{0} ק״מ מתחנה 1",
+      approxDistanceFromMeet: "מיקום משוער • {0} ק״מ מתחנה 1",
       youAreHere: "המיקום הנוכחי שלך",
+      youAreHereApprox: "מיקום רשת משוער",
       builderOpenBtn: "+ עורך מסלולים",
       builderTitle: "עורך מסלולים ויזואלי",
       builderSubtitle: "יצירה או עריכה של טיול בקלות, תצוגה חיה במפה והורדת קובץ trips.json",
@@ -256,10 +272,18 @@
       packingReset: "Сбросить отметки",
       tipsTitle: "Советы путешественникам",
       myLocation: "Мой GPS",
-      locatingToast: "Определение вашего GPS-местоположения...",
-      locationDeniedToast: "Не удалось получить доступ к GPS.",
+      locatingToast: "Определение вашего местоположения...",
+      locationDeniedToast: "Доступ к геолокации запрещён в настройках браузера.",
+      locationMacOsToast:
+        "Геолокация заблокирована в macOS: включите браузер в System Settings → Privacy & Security → Location Services (и включите Wi-Fi).",
+      locationFileProtocolToast:
+        "Геолокация требует HTTPS или localhost — откройте опубликованную ссылку GitHub Pages.",
+      locationUnavailableToast:
+        "Не удалось определить геопозицию — проверьте, включены ли Wi-Fi и службы геолокации.",
       distanceFromMeet: "{0} км до остановки 1",
+      approxDistanceFromMeet: "Примерная локация • {0} км до остановки 1",
       youAreHere: "Ваше текущее местоположение",
+      youAreHereApprox: "Приблизительное местоположение по сети",
       builderOpenBtn: "+ Конструктор",
       builderTitle: "Конструктор маршрутов",
       builderSubtitle: "Создайте или измените тур визуально, проверьте на карте и скачайте trips.json",
