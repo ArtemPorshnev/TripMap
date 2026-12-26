@@ -14,9 +14,13 @@
   let activeRenderToken = 0;
   let activeSelectedOrder = null;
   let lastRouteInfo = null;
+  let activeWeatherByOrder = new Map();
+  let gpsLayer = null;
+  let pickerHandler = null;
 
   const markersByOrder = new Map();
   const stopSelectCallbacks = [];
+  const routeReadyCallbacks = [];
   const memoryRouteCache = new Map();
 
   function getConfig() {
@@ -214,9 +218,10 @@
     defaultLayer.addTo(mapInstance);
     L.control.layers(baseLayers, null, { position: "bottomleft" }).addTo(mapInstance);
 
-    // Layer groups for active trip route & stop pins
+    // Layer groups for active trip route, stop pins & live GPS location
     routeLayer = L.layerGroup().addTo(mapInstance);
     markersLayer = L.layerGroup().addTo(mapInstance);
+    gpsLayer = L.layerGroup().addTo(mapInstance);
 
     // Wire photo preview & fallback inside Leaflet popups when opened
     mapInstance.on("popupopen", (e) => {
@@ -312,6 +317,13 @@
     const wazeLabel = i18n ? i18n.t("waze") : "Waze";
     const gmapsLabel = i18n ? i18n.t("googleMaps") : "Google Maps";
 
+    const wx = activeWeatherByOrder.get(Number(stop.order));
+    const wxBadgeHtml = wx
+      ? `<span class="stop-popup__wx" title="${escapeHtml(wx.label)}">${escapeHtml(
+          `${wx.icon} ${wx.tempC}°C`
+        )}</span>`
+      : "";
+
     let photoSectionHtml = "";
     if (stopPhotos.length > 0) {
       const first = stopPhotos[0];
@@ -357,7 +369,10 @@
     )}">
         <div class="stop-popup__header">
           <span class="stop-popup__step">${escapeHtml(stepText)}</span>
-          <span class="stop-popup__time">${escapeHtml(stop.time)}</span>
+          <div class="stop-popup__badges">
+            ${wxBadgeHtml}
+            <span class="stop-popup__time">${escapeHtml(stop.time)}</span>
+          </div>
         </div>
         <h3 class="stop-popup__title">${escapeHtml(stopName)}</h3>
         <p class="stop-popup__desc">${escapeHtml(stopDesc)}</p>
@@ -664,6 +679,7 @@
     const renderToken = ++activeRenderToken;
     activeTrip = trip;
     activeSelectedOrder = null;
+    activeWeatherByOrder = new Map();
 
     const color = trip.color || "#e07a5f";
     const sortedStops = [...(trip.stops || [])].sort(
@@ -735,6 +751,7 @@
         distanceKm: trip.distanceKm,
         durationSec: trip.durationSec
       });
+      routeReadyCallbacks.forEach((cb) => cb(trip, activeRouteLatLngs));
       return;
     }
 
@@ -747,10 +764,12 @@
       activeRouteLatLngs = roadData.latLngs;
       drawRoadPolyline(roadData.latLngs, color);
       updateRouteStatusPill(trip, roadData);
+      routeReadyCallbacks.forEach((cb) => cb(trip, activeRouteLatLngs));
     } catch (err) {
       if (renderToken !== activeRenderToken) return;
       // Keep clean dashed direct polyline if offline or router unreachable
       updateRouteStatusPill(trip, null);
+      routeReadyCallbacks.forEach((cb) => cb(trip, activeRouteLatLngs));
     }
   }
 
@@ -845,6 +864,135 @@
     updateRouteStatusPill(activeTrip, lastRouteInfo);
   }
 
+  function setStopWeather(weatherMap) {
+    activeWeatherByOrder = weatherMap instanceof Map ? weatherMap : new Map();
+    if (!activeTrip) return;
+    const totalStops = markersByOrder.size;
+    markersByOrder.forEach(({ marker, stop }) => {
+      marker.setPopupContent(buildPopupHtml(stop, totalStops, activeTrip));
+    });
+  }
+
+  function onRouteReady(callback) {
+    if (typeof callback === "function") {
+      routeReadyCallbacks.push(callback);
+    }
+  }
+
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  /**
+   * Locates traveler via browser GPS, draws pulsing blue dot + accuracy halo, and returns distance to Stop 1.
+   */
+  function locateUserGps() {
+    return new Promise((resolve, reject) => {
+      if (!mapInstance || !navigator.geolocation) {
+        reject(new Error("Geolocation unavailable"));
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          gpsLayer.clearLayers();
+
+          if (accuracy && accuracy < 15000) {
+            L.circle([latitude, longitude], {
+              radius: accuracy,
+              color: "#2563eb",
+              weight: 1,
+              fillColor: "#3b82f6",
+              fillOpacity: 0.14,
+              interactive: false
+            }).addTo(gpsLayer);
+          }
+
+          const i18n = window.TripI18n;
+          const label = i18n ? i18n.t("youAreHere") : "Your current GPS location";
+
+          const userMarker = L.marker([latitude, longitude], {
+            icon: L.divIcon({
+              className: "gps-dot-wrapper",
+              html: '<span class="gps-dot"><span class="gps-dot__pulse"></span></span>',
+              iconSize: [22, 22],
+              iconAnchor: [11, 11]
+            }),
+            zIndexOffset: 1500
+          })
+            .bindTooltip(escapeHtml(label), {
+              direction: "top",
+              className: "stop-tooltip"
+            })
+            .addTo(gpsLayer);
+
+          mapInstance.flyTo([latitude, longitude], Math.max(mapInstance.getZoom(), 12), {
+            duration: 0.7
+          });
+          userMarker.openTooltip();
+
+          let distToFirstKm = null;
+          if (activeTrip && Array.isArray(activeTrip.stops) && activeTrip.stops.length > 0) {
+            const sorted = [...activeTrip.stops].sort(
+              (a, b) => (a.order || 0) - (b.order || 0)
+            );
+            distToFirstKm = haversineKm(
+              latitude,
+              longitude,
+              sorted[0].lat,
+              sorted[0].lng
+            );
+          }
+
+          resolve({ lat: latitude, lng: longitude, distToFirstKm });
+        },
+        (err) => {
+          reject(err);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+      );
+    });
+  }
+
+  /**
+   * Enables single-click map coordinate picking for the Visual Trip Builder
+   */
+  function startCoordinatePick(onPicked) {
+    if (!mapInstance) return;
+    cancelCoordinatePick();
+
+    const container = mapInstance.getContainer();
+    container.classList.add("is-picking-coords");
+
+    pickerHandler = (e) => {
+      const lat = Number(e.latlng.lat.toFixed(5));
+      const lng = Number(e.latlng.lng.toFixed(5));
+      cancelCoordinatePick();
+      if (typeof onPicked === "function") {
+        onPicked({ lat, lng });
+      }
+    };
+
+    mapInstance.once("click", pickerHandler);
+  }
+
+  function cancelCoordinatePick() {
+    if (!mapInstance) return;
+    mapInstance.getContainer().classList.remove("is-picking-coords");
+    if (pickerHandler) {
+      mapInstance.off("click", pickerHandler);
+      pickerHandler = null;
+    }
+  }
+
   function resetOverview() {
     if (!mapInstance) return;
     mapInstance.closePopup();
@@ -857,14 +1005,24 @@
     return mapInstance;
   }
 
+  function getActiveRoadLatLngs() {
+    return activeRouteLatLngs;
+  }
+
   window.TripMapView = {
     initMap,
     renderTrip,
     fitActiveTrip,
     focusStop,
     onStopSelect,
+    onRouteReady,
+    setStopWeather,
+    locateUserGps,
+    startCoordinatePick,
+    cancelCoordinatePick,
     buildNavigationUrls,
     refreshLocalization,
+    getActiveRoadLatLngs,
     resetOverview,
     getMap
   };

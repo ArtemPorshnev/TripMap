@@ -127,6 +127,45 @@
             }
           ]
         }
+      ],
+      "packing": [
+        {
+          "item": "2.5–3 liters of drinking water",
+          "item_he": "2.5–3 ליטר מי שתייה",
+          "item_ru": "2,5–3 литра питьевой воды"
+        },
+        {
+          "item": "Sun hat, sunglasses & SPF 50 sunscreen",
+          "item_he": "כובע שמש, משקפי שמש וקרם הגנה",
+          "item_ru": "Головной убор, очки и солнцезащитный крем"
+        },
+        {
+          "item": "Sturdy walking / hiking shoes",
+          "item_he": "נעלי הליכה נוחות וסגורות",
+          "item_ru": "Удобная закрытая обувь для треккинга"
+        },
+        {
+          "item": "Swimsuit, towel & flip-flops for Dead Sea salt beach",
+          "item_he": "בגד ים, מגבת וכפכפים לחוף ים המלח",
+          "item_ru": "Купальник, полотенце и шлёпанцы для Мёртвого моря"
+        },
+        {
+          "item": "Light layer for breezy pre-dawn morning",
+          "item_he": "שכבה דקה לבוקר המוקדם במדבר",
+          "item_ru": "Лёгкая кофта для прохладного раннего утра"
+        }
+      ],
+      "tips": [
+        {
+          "tip": "Avoid shaving 24 hours before floating in the high-salinity Dead Sea.",
+          "tip_he": "מומלץ להימנע מגילוח 24 שעות לפני הכניסה למי ים המלח.",
+          "tip_ru": "Не рекомендуется бриться за 24 часа до купания в солёной воде Мёртвого моря."
+        },
+        {
+          "tip": "Bring water shoes or sandals—salt crystals along the shoreline can be sharp.",
+          "tip_he": "כדאי להצטייד בסנדלי מים או כפכפים להליכה על גבישי המלח בחוף.",
+          "tip_ru": "Захватите аквашузы или сланцы — кристаллы соли у берега бывают острыми."
+        }
       ]
     },
     {
@@ -242,6 +281,45 @@
               "caption_ru": "Яркие прилавки со специями и деликатесами на рынке Махане-Иегуда"
             }
           ]
+        }
+      ],
+      "packing": [
+        {
+          "item": "Comfortable walking shoes for ancient stone alleys",
+          "item_he": "נעלי הליכה נוחות לסמטאות האבן",
+          "item_ru": "Удобная обувь для прогулок по каменным мостовым"
+        },
+        {
+          "item": "Modest attire / light shawl covering shoulders & knees",
+          "item_he": "לבוש צנוע / צעיף קל לכיסוי כתפיים באתרים הקדושים",
+          "item_ru": "Скромная одежда или лёгкий платок для святых мест"
+        },
+        {
+          "item": "1.5 liters of water & refillable bottle",
+          "item_he": "1.5 ליטר מים ובקבוק למילוי",
+          "item_ru": "1,5 литра воды"
+        },
+        {
+          "item": "Cash (ILS) for Mahane Yehuda market tastings",
+          "item_he": "מעט מזומן לטעימות ודוכנים בשוק מחנה יהודה",
+          "item_ru": "Немного наличных шекелей для дегустаций на рынке"
+        },
+        {
+          "item": "Light jacket (Jerusalem hills cool down quickly)",
+          "item_he": "עליונית קלה לרוח הירושלמית",
+          "item_ru": "Лёгкая куртка или ветровка для иерусалимской прохлады"
+        }
+      ],
+      "tips": [
+        {
+          "tip": "Holy sites (Western Wall & Holy Sepulchre) require covered shoulders and knees.",
+          "tip_he": "הכניסה לכותל המערבי ולכנסיית הקבר מחייבת כיסוי כתפיים וברכיים.",
+          "tip_ru": "Для посещения Стены Плача и Храма Гроба Господня должны быть прикрыты плечи и колени."
+        },
+        {
+          "tip": "Come hungry to Mahane Yehuda—fresh halva, bourekas, and rugelach await!",
+          "tip_he": "מומלץ להגיע רעבים לשוק מחנה יהודה – מחכות טעימות חלווה, בורקס ורוגלך חמים!",
+          "tip_ru": "Приходите на рынок Махане-Иегуда с аппетитом — вас ждут свежая халва, бурекасы и ругелах!"
         }
       ]
     },
@@ -359,6 +437,35 @@
             }
           ]
         }
+      ],
+      "packing": [
+        {
+          "item": "2 liters of water & trail snacks",
+          "item_he": "2 ליטר מים ונשנושים לדרך",
+          "item_ru": "2 литра воды и перекус в дорогу"
+        },
+        {
+          "item": "Grippy trail shoes (Banias boardwalk can be mist-wet)",
+          "item_he": "נעלי הליכה עם סוליה מונעת החלקה",
+          "item_ru": "Нескользящая обувь (настил у водопада Баниас бывает влажным)"
+        },
+        {
+          "item": "Windbreaker for Mount Bental summit (1,170m elevation)",
+          "item_he": "מעיל רוח קל לפסגת הר בנטל (גובה 1,170 מ׳)",
+          "item_ru": "Ветровка для вершины горы Бенталь (высота 1170 м)"
+        },
+        {
+          "item": "Sun hat & sunglasses",
+          "item_he": "כובע שמש ומשקפי שמש",
+          "item_ru": "Шляпа от солнца и солнцезащитные очки"
+        }
+      ],
+      "tips": [
+        {
+          "tip": "Mount Bental is over 1,100m high and noticeably cooler and windier than the Sea of Galilee (~210m below sea level).",
+          "tip_he": "פסגת הר בנטל קרירה ורוחנית משמעותית מחופי הכנרת הנמצאים כ-210 מ׳ מתחת לפני הים.",
+          "tip_ru": "На вершине горы Бенталь ощутимо прохладнее и ветренее, чем у берега Кинерета (-210 м ниже уровня моря)."
+        }
       ]
     },
     {
@@ -445,6 +552,40 @@
             }
           ]
         }
+      ],
+      "packing": [
+        {
+          "item": "3 liters of water per traveler",
+          "item_he": "3 ליטר מים לכל מטייל",
+          "item_ru": "3 литра воды на каждого участника"
+        },
+        {
+          "item": "Closed hiking boots with ankle/sole support",
+          "item_he": "נעלי טיולים סגורות ונוחות",
+          "item_ru": "Закрытые треккинговые кроссовки или ботинки"
+        },
+        {
+          "item": "Wide-brim sun hat, sunglasses & sunscreen",
+          "item_he": "כובע רחב שוליים, משקפי שמש וקרם הגנה",
+          "item_ru": "Шляпа с широкими полями, очки и крем SPF"
+        },
+        {
+          "item": "Warm layer for windy Mitzpe Ramon crater rim (850m)",
+          "item_he": "שכבה חמה לרוחות על שפת מצוק מצפה רמון",
+          "item_ru": "Тёплая кофта для ветреного края кратера в Мицпе-Рамоне"
+        },
+        {
+          "item": "Portable phone power bank for desert photography",
+          "item_he": "מטען נייד לטלפון לצילומים במדבר",
+          "item_ru": "Внешний аккумулятор (powerbank) для телефона"
+        }
+      ],
+      "tips": [
+        {
+          "tip": "Cell reception drops inside parts of Timna Valley—open this page beforehand to cache the map & schedule offline.",
+          "tip_he": "הקליטה הסלולרית חלשה בחלק מבקעת תמנע – מומלץ לפתוח את הדף מראש לשמירה במצב לא-מקוון.",
+          "tip_ru": "В некоторых частях долины Тимна слабая мобильная связь — откройте страницу заранее для сохранения маршрута офлайн."
+        }
       ]
     }
   ];
@@ -455,7 +596,10 @@
     selectedStopOrder: null,
     searchQuery: "",
     regionFilter: "all",
-    difficultyFilter: "all"
+    difficultyFilter: "all",
+    activeTab: "itinerary",
+    weatherByOrder: new Map(),
+    elevData: null
   };
 
   const els = {
@@ -467,9 +611,18 @@
     regionFilters: document.getElementById("region-filters"),
     difficultyFilter: document.getElementById("difficulty-filter"),
     overview: document.getElementById("trip-overview"),
+    tabBtnItinerary: document.getElementById("tab-btn-itinerary"),
+    tabBtnElevation: document.getElementById("tab-btn-elevation"),
+    tabBtnPacking: document.getElementById("tab-btn-packing"),
+    tabPaneItinerary: document.getElementById("tab-pane-itinerary"),
+    tabPaneElevation: document.getElementById("tab-pane-elevation"),
+    tabPanePacking: document.getElementById("tab-pane-packing"),
+    elevContainer: document.getElementById("elevation-container"),
+    packingContainer: document.getElementById("packing-container"),
     timeline: document.getElementById("timeline-list"),
     stopsCount: document.getElementById("stops-count"),
     bookCta: document.getElementById("book-cta"),
+    myLocationBtn: document.getElementById("my-location-btn"),
     panel: document.getElementById("trip-panel"),
     sheetHandle: document.getElementById("sheet-handle"),
     sheetLabel: document.getElementById("sheet-summary-label"),
@@ -479,6 +632,7 @@
 
   let setMobileSheetState = null;
   let toastTimer = null;
+  let extrasToken = 0;
 
   async function loadTrips() {
     try {
@@ -1021,6 +1175,23 @@
         const stopName = i18n.field(stop, "name");
         const stopDesc = i18n.field(stop, "description");
         const stopDuration = i18n.field(stop, "duration");
+        const wx = state.weatherByOrder.get(Number(stop.order));
+        const elevMeters =
+          state.elevData &&
+          state.elevData.stopElevMap &&
+          typeof state.elevData.stopElevMap[stop.order] === "number"
+            ? state.elevData.stopElevMap[stop.order]
+            : null;
+
+        const wxHtml = wx
+          ? `<span class="timeline-item__wx" title="${escapeHtml(wx.label)}">${escapeHtml(
+              `${wx.icon} ${wx.tempC}°C`
+            )}</span>`
+          : "";
+        const elevHtml =
+          elevMeters !== null
+            ? `<span class="timeline-item__elev">${escapeHtml(`${elevMeters}m`)}</span>`
+            : "";
 
         const photosStripHtml =
           stopPhotos.length > 0
@@ -1077,7 +1248,11 @@
             >
               <div class="timeline-item__top">
                 <h3 class="timeline-item__name">${escapeHtml(stopName)}</h3>
-                <span class="timeline-item__time">${escapeHtml(stop.time)}</span>
+                <div class="timeline-item__badges">
+                  ${wxHtml}
+                  ${elevHtml}
+                  <span class="timeline-item__time">${escapeHtml(stop.time)}</span>
+                </div>
               </div>
               <p class="timeline-item__desc">${escapeHtml(stopDesc)}</p>
               ${photosStripHtml}
@@ -1161,15 +1336,109 @@
         }
       });
     });
+
+    // Update Tab Bar Labels & Render Packing + Elevation panes
+    updateTabLabels(trip);
+    if (window.TripExtras) {
+      window.TripExtras.renderPackingSection(els.packingContainer, trip, () => {
+        updateTabLabels(trip);
+      });
+      if (state.elevData) {
+        window.TripExtras.renderElevationChart(
+          els.elevContainer,
+          state.elevData,
+          trip,
+          (order) => handleTimelineStopClick(order)
+        );
+      } else if (els.elevContainer) {
+        els.elevContainer.innerHTML = `<div class="elev-empty">${escapeHtml(
+          i18n.t("elevLoading")
+        )}</div>`;
+      }
+    }
+  }
+
+  function updateTabLabels(trip) {
+    const active = trip || getActiveTrip();
+    if (!active) return;
+    const i18n = window.TripI18n;
+    const stopsLen = Array.isArray(active.stops) ? active.stops.length : 0;
+    const packProg = window.TripExtras
+      ? window.TripExtras.getPackingProgress(active)
+      : { checked: 0, total: 0 };
+
+    if (els.tabBtnItinerary) {
+      els.tabBtnItinerary.textContent = i18n.t("tabItinerary", stopsLen);
+    }
+    if (els.tabBtnElevation) {
+      els.tabBtnElevation.textContent = i18n.t("tabElevation");
+    }
+    if (els.tabBtnPacking) {
+      els.tabBtnPacking.textContent = i18n.t(
+        "tabPacking",
+        packProg.checked,
+        packProg.total
+      );
+    }
+  }
+
+  function setActiveTab(tabName) {
+    state.activeTab = tabName;
+    const map = [
+      { key: "itinerary", btn: els.tabBtnItinerary, pane: els.tabPaneItinerary },
+      { key: "elevation", btn: els.tabBtnElevation, pane: els.tabPaneElevation },
+      { key: "packing", btn: els.tabBtnPacking, pane: els.tabPanePacking }
+    ];
+    map.forEach(({ key, btn, pane }) => {
+      const isMatch = key === tabName;
+      if (btn) {
+        btn.classList.toggle("is-active", isMatch);
+        btn.setAttribute("aria-selected", String(isMatch));
+      }
+      if (pane) {
+        pane.hidden = !isMatch;
+      }
+    });
+  }
+
+  async function refreshTripWeatherAndElevation(trip, roadLatLngs) {
+    if (!trip || !window.TripExtras) return;
+    const token = ++extrasToken;
+
+    // 1. Live weather per stop
+    window.TripExtras.fetchTripWeather(trip)
+      .then((wxMap) => {
+        if (token !== extrasToken || trip.id !== state.activeTripId) return;
+        state.weatherByOrder = wxMap;
+        window.TripMapView.setStopWeather(wxMap);
+        renderActiveTrip();
+      })
+      .catch(() => {
+        // Offline or weather endpoint unreachable — graceful no-op
+      });
+
+    // 2. Terrain elevation profile
+    window.TripExtras.fetchTripElevation(trip, roadLatLngs)
+      .then((elev) => {
+        if (token !== extrasToken || trip.id !== state.activeTripId) return;
+        state.elevData = elev;
+        renderActiveTrip();
+      })
+      .catch(() => {
+        if (token !== extrasToken || trip.id !== state.activeTripId) return;
+        window.TripExtras.renderElevationChart(els.elevContainer, null, trip);
+      });
   }
 
   function selectTrip(tripId, options = {}) {
-    if (!tripId || tripId === state.activeTripId) return;
+    if (!tripId || (tripId === state.activeTripId && !options.force)) return;
     const target = state.trips.find((t) => t.id === tripId);
     if (!target) return;
 
     state.activeTripId = tripId;
     state.selectedStopOrder = null;
+    state.weatherByOrder = new Map();
+    state.elevData = null;
     renderSelectors();
     renderActiveTrip();
     syncUrlState();
@@ -1177,6 +1446,7 @@
     window.TripMapView.renderTrip(target, {
       animate: options.animate !== false
     });
+    refreshTripWeatherAndElevation(target, null);
   }
 
   /**
@@ -1307,20 +1577,103 @@
     }
   }
 
+  function initPhase6Features() {
+    // 1. Segmented Tabs
+    [els.tabBtnItinerary, els.tabBtnElevation, els.tabBtnPacking].forEach((btn) => {
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        setActiveTab(btn.dataset.tab || "itinerary");
+      });
+    });
+
+    // 2. Live GPS "My Location" button
+    if (els.myLocationBtn) {
+      els.myLocationBtn.addEventListener("click", async () => {
+        const i18n = window.TripI18n;
+        showToast(i18n.t("locatingToast"));
+        try {
+          const res = await window.TripMapView.locateUserGps();
+          if (res && typeof res.distToFirstKm === "number") {
+            const d =
+              res.distToFirstKm >= 10
+                ? String(Math.round(res.distToFirstKm))
+                : res.distToFirstKm.toFixed(1);
+            showToast(i18n.t("distanceFromMeet", d));
+          }
+        } catch (_) {
+          showToast(i18n.t("locationDeniedToast"));
+        }
+      });
+    }
+
+    // 3. Upgrade Elevation Profile once real road coordinates arrive
+    window.TripMapView.onRouteReady((trip, roadLatLngs) => {
+      if (trip && trip.id === state.activeTripId) {
+        refreshTripWeatherAndElevation(trip, roadLatLngs);
+      }
+    });
+
+    // 4. Visual Trip Builder initialization
+    if (window.TripBuilder) {
+      window.TripBuilder.init({
+        getTrips: () => state.trips,
+        getActiveTripId: () => state.activeTripId,
+        showToast,
+        onUpsertTrip: (newOrEditedTrip) => {
+          const existingIdx = state.trips.findIndex(
+            (t) => t.id === newOrEditedTrip.id
+          );
+          if (existingIdx >= 0) {
+            state.trips[existingIdx] = newOrEditedTrip;
+          } else {
+            state.trips.unshift(newOrEditedTrip);
+          }
+          renderFilterControls();
+          selectTrip(newOrEditedTrip.id, { force: true, animate: true });
+        }
+      });
+    }
+
+    // 5. Register Offline PWA Service Worker on http/https
+    if (
+      "serviceWorker" in navigator &&
+      (window.location.protocol === "http:" || window.location.protocol === "https:")
+    ) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {
+          // Ignore SW registration errors in private browsing
+        });
+      });
+    }
+  }
+
   async function bootstrap() {
     window.TripI18n.init();
     window.TripMapView.initMap();
     window.TripGallery.init();
     initMobileBottomSheet();
     initSearchAndFilters();
+    initPhase6Features();
 
     // Map pin -> Timeline list two-way sync
     window.TripMapView.onStopSelect((stopOrder) => {
       highlightTimelineStop(stopOrder, { scroll: true });
     });
 
-    // Re-render UI & map popups smoothly when toggling English <-> Hebrew
+    // Re-render UI & map popups smoothly when toggling EN / HE / RU
     window.TripI18n.onChange(() => {
+      // Re-localize cached weather descriptions into new language
+      const active = getActiveTrip();
+      if (active && state.weatherByOrder.size > 0 && window.TripExtras) {
+        const updatedWx = new Map();
+        state.weatherByOrder.forEach((val, key) => {
+          const wmo = window.TripExtras.describeWmoCode(val.code);
+          updatedWx.set(key, { ...val, icon: wmo.icon, label: wmo.label });
+        });
+        state.weatherByOrder = updatedWx;
+        window.TripMapView.setStopWeather(updatedWx);
+      }
+
       renderFilterControls();
       renderSelectors();
       renderActiveTrip();
@@ -1344,6 +1697,10 @@
       syncUrlState();
 
       await window.TripMapView.renderTrip(matchedTrip, { animate: false });
+      refreshTripWeatherAndElevation(
+        matchedTrip,
+        window.TripMapView.getActiveRoadLatLngs()
+      );
 
       // If URL deep-linked to a specific stop (?trip=...&stop=3), focus it automatically
       if (
