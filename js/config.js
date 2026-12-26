@@ -1,24 +1,19 @@
 /**
- * config.js — Map & Routing API Key Configuration
+ * config.js — Site, Contact & Optional Map API Key Configuration
  *
- * Out of the box, Israel TripMap works immediately with zero keys using free
- * public providers (CartoDB Voyager, OpenStreetMap, Esri Satellite & OSRM roads).
- *
- * Paste your own free API keys below whenever you want dedicated rate limits
- * or premium tile styles:
- *
- * 1. OPENROUTESERVICE_API_KEY (Recommended for production road routing)
- *    - Free signup (no credit card): https://openrouteservice.org/dev/#/signup
- *    - Free quota: 2,000 directions requests/day
- *
- * 2. MAPTILER_API_KEY (Optional — unlocks MapTiler Streets & Outdoor Hiking Topo)
- *    - Free signup: https://cloud.maptiler.com/account/keys/
- *
- * 3. GOOGLE_MAPS_API_KEY (Optional — unlocks Google Maps Road & Hybrid layers)
- *    - Console: https://console.cloud.google.com/apis/credentials
+ * By default, Israel TripMap uses 100% FREE, NO-KEY map & routing services:
+ * - Esri ArcGIS Public Basemaps (Clean Topo & Streets, Detailed Roads, Minimal Light, Satellite + Labels)
+ * - OpenFreeMap Vector Tiles (https://openfreemap.org — active automatically on GitHub Pages / localhost)
+ * - OSRM Public Driving Router (real highway/street routing with zero API key)
  */
 window.TripConfig = {
+  // Tour guide WhatsApp phone in international format (digits only, no "+" or dashes).
+  // Example for an Israeli mobile number 050-123-4567: "972501234567"
+  WHATSAPP_PHONE: "",
+
+  // Optional personal API keys (leave empty to use the built-in free keyless layers)
   OPENROUTESERVICE_API_KEY: "",
+  CARTO_API_KEY: "",
   MAPTILER_API_KEY: "",
   GOOGLE_MAPS_API_KEY: "",
 

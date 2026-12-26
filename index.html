@@ -3,13 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Israel TripMap — Interactive Tour Routes & Itineraries</title>
-  <meta name="description" content="Explore interactive routes, schedules, and stops for guided trips across Israel." />
+  <meta name="referrer" content="no-referrer-when-downgrade" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Israel TripMap — Interactive Tour Routes &amp; Itineraries</title>
+  <meta name="description" content="Explore interactive routes, schedules, stops, and photos for guided trips across Israel in English, Hebrew, and Russian." />
 
-  <!-- Fonts -->
+  <!-- Social Share Preview (WhatsApp / Telegram / Instagram) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Israel TripMap — Interactive Tour Routes &amp; Itineraries" />
+  <meta property="og:description" content="Interactive routes, stop schedules, Waze/Google Maps navigation, and trip photos across Israel." />
+  <meta property="og:image" content="https://commons.wikimedia.org/wiki/Special:FilePath/Aerial_view_of_Masada_(Israel)_02.jpg?width=1200" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+
+  <!-- Fonts (Plus Jakarta Sans for Latin + Manrope for Cyrillic + Heebo for Hebrew RTL) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Leaflet CSS -->
   <link
@@ -17,6 +28,11 @@
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
     crossorigin=""
+  />
+  <!-- MapLibre GL CSS (for keyless OpenFreeMap vector tiles on HTTP/HTTPS) -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
   />
 
   <!-- App Styles -->
@@ -33,17 +49,23 @@
         </svg>
       </span>
       <div class="topbar__titles">
-        <span class="topbar__title">Israel TripMap</span>
-        <span class="topbar__subtitle">Guided Routes &amp; Itineraries</span>
+        <span class="topbar__title" data-i18n="brandTitle">Israel TripMap</span>
+        <span class="topbar__subtitle" data-i18n="brandSubtitle">Guided Routes &amp; Itineraries</span>
       </div>
     </div>
 
     <div class="topbar__controls">
       <label class="sr-only" for="trip-select">Select a trip</label>
       <div class="select-wrap">
-        <select id="trip-select" class="topbar__select" aria-label="Select a trip">
+        <select id="trip-select" class="topbar__select" data-i18n-aria="selectTripAria" aria-label="Select a trip">
           <option value="">Loading trips...</option>
         </select>
+      </div>
+
+      <div class="lang-switcher" role="group" aria-label="Language selector">
+        <button type="button" class="lang-switcher__btn is-active" data-lang="en" title="English">EN</button>
+        <button type="button" class="lang-switcher__btn" data-lang="he" title="עברית">עב</button>
+        <button type="button" class="lang-switcher__btn" data-lang="ru" title="Русский">РУ</button>
       </div>
 
       <a
@@ -56,7 +78,7 @@
         <svg class="btn-book__icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
         </svg>
-        <span class="btn-book__label">Book / Ask</span>
+        <span class="btn-book__label" data-i18n="bookAsk">Book / Ask</span>
       </a>
     </div>
   </header>
@@ -75,12 +97,47 @@
       </div>
 
       <div class="panel__scroll">
-        <!-- Trip Cards Switcher -->
+        <!-- Search, Filter & Trip Cards Switcher -->
         <section class="panel__section" aria-labelledby="trips-heading">
           <div class="section-header">
-            <h2 id="trips-heading" class="section-title">Featured Trips</h2>
+            <h2 id="trips-heading" class="section-title" data-i18n="featuredTrips">Featured Trips</h2>
             <span id="trip-count" class="badge-subtle">0 routes</span>
           </div>
+
+          <!-- Instant Search Input -->
+          <div class="search-box">
+            <svg class="search-box__icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              id="trip-search"
+              class="search-box__input"
+              type="search"
+              data-i18n-placeholder="searchPlaceholder"
+              placeholder="Search trips, places, or stops..."
+              autocomplete="off"
+            />
+            <button
+              id="trip-search-clear"
+              class="search-box__clear"
+              type="button"
+              hidden
+              data-i18n-aria="clearSearch"
+              aria-label="Clear search"
+            >
+              &times;
+            </button>
+          </div>
+
+          <!-- Region & Difficulty Filter Chips -->
+          <div class="filter-bar">
+            <div id="region-filters" class="filter-chips" role="group" aria-label="Filter by region"></div>
+            <select id="difficulty-filter" class="filter-level-select" aria-label="Filter by difficulty">
+              <option value="all">All Levels</option>
+            </select>
+          </div>
+
           <div id="trip-cards" class="trip-cards" role="listbox" aria-label="Available trips">
             <!-- Populated by app.js -->
           </div>
@@ -94,7 +151,7 @@
         <!-- Itinerary Timeline -->
         <section class="panel__section" aria-labelledby="timeline-heading">
           <div class="section-header">
-            <h2 id="timeline-heading" class="section-title">Trip Schedule &amp; Stops</h2>
+            <h2 id="timeline-heading" class="section-title" data-i18n="scheduleStops">Trip Schedule &amp; Stops</h2>
             <span id="stops-count" class="badge-subtle">0 stops</span>
           </div>
           <ol id="timeline-list" class="timeline">
@@ -120,7 +177,7 @@
               <line x1="21" y1="3" x2="14" y2="10"/>
               <line x1="3" y1="21" x2="10" y2="14"/>
             </svg>
-            <span>Fit Route</span>
+            <span data-i18n="fitRoute">Fit Route</span>
           </button>
 
           <button id="reset-map-btn" class="map-fab" type="button" title="Reset Israel overview">
@@ -129,12 +186,81 @@
               <line x1="9" y1="3" x2="9" y2="18"/>
               <line x1="15" y1="6" x2="15" y2="21"/>
             </svg>
-            <span>Israel</span>
+            <span data-i18n="israelOverview">Israel</span>
           </button>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- Full-Screen Photo Lightbox (Swipeable on Mobile + Keyboard Accessible) -->
+  <div
+    id="photo-lightbox"
+    class="lightbox"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-label="Previous trip photos"
+  >
+    <div class="lightbox__backdrop" data-lightbox-close></div>
+
+    <div class="lightbox__frame">
+      <header class="lightbox__header">
+        <div class="lightbox__meta">
+          <span id="lightbox-step" class="lightbox__badge">Stop</span>
+          <h3 id="lightbox-title" class="lightbox__title">Photo</h3>
+        </div>
+        <div class="lightbox__header-right">
+          <span id="lightbox-counter" class="lightbox__counter">1 / 1</span>
+          <button
+            id="lightbox-close"
+            class="lightbox__icon-btn"
+            type="button"
+            aria-label="Close photo viewer"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="lightbox-stage" class="lightbox__stage">
+        <button
+          id="lightbox-prev"
+          class="lightbox__nav lightbox__nav--prev"
+          type="button"
+          aria-label="Previous photo"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+
+        <figure class="lightbox__figure">
+          <img id="lightbox-img" class="lightbox__img" src="" alt="" />
+          <figcaption id="lightbox-caption" class="lightbox__caption"></figcaption>
+        </figure>
+
+        <button
+          id="lightbox-next"
+          class="lightbox__nav lightbox__nav--next"
+          type="button"
+          aria-label="Next photo"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="lightbox-thumbs" class="lightbox__thumbs" role="tablist" aria-label="Photo thumbnails"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification (for Share Link copy confirmation) -->
+  <div id="app-toast" class="toast" hidden role="status" aria-live="polite"></div>
 
   <!-- Leaflet JS -->
   <script
@@ -142,9 +268,13 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""
   ></script>
+  <!-- MapLibre GL + Leaflet Bridge (powers free keyless OpenFreeMap vector tiles) -->
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 
   <!-- App Configuration & Modules -->
   <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/map.js"></script>
   <script src="js/gallery.js"></script>
   <script src="js/app.js"></script>

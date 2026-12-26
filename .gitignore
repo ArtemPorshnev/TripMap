@@ -1,0 +1,10 @@
+# macOS / Windows / Linux OS files
+.DS_Store
+Thumbs.db
+
+# Local IDE & agent scratch folders
+.gemini-bridge/
+.vscode/
+.idea/
+*.swp
+*~

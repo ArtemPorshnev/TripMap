@@ -12,7 +12,11 @@
   let activeTrip = null;
   let activeRouteLatLngs = [];
   let activeRenderToken = 0;
+  let activeSelectedOrder = null;
+  let lastRouteInfo = null;
 
+  const markersByOrder = new Map();
+  const stopSelectCallbacks = [];
   const memoryRouteCache = new Map();
 
   function getConfig() {
@@ -48,41 +52,117 @@
 
     L.control.zoom({ position: "bottomright" }).addTo(mapInstance);
 
-    // Base free layers (no API key needed)
-    const voyagerLayer = L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    // =========================================================================
+    // 100% FREE, NO-API-KEY MAP LAYERS (Work on both file:// and http/https!)
+    // (CARTO removed from keyless defaults because CARTO now watermarks tiles
+    //  with "API KEY REQUIRED", and raw tile.openstreetmap.org blocks file://
+    //  due to missing HTTP Referer headers.)
+    // =========================================================================
+    const esriTopoLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
       {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        subdomains: "abcd",
-        maxZoom: 20
-      }
-    );
-
-    const osmStandardLayer = L.tileLayer(
-      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors",
+        maxNativeZoom: 18,
         maxZoom: 19
       }
     );
 
-    const esriSatelliteLayer = L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    const esriStreetsLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
       {
-        attribution: "Tiles &copy; Esri",
-        maxZoom: 18
+        attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS",
+        maxNativeZoom: 18,
+        maxZoom: 19
       }
     );
 
+    const esriLightCanvasLayer = L.layerGroup([
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "Tiles &copy; Esri",
+          maxNativeZoom: 16,
+          maxZoom: 19
+        }
+      ),
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxNativeZoom: 16,
+          maxZoom: 19
+        }
+      )
+    ]);
+
+    const esriSatelliteHybridLayer = L.layerGroup([
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "Tiles &copy; Esri",
+          maxNativeZoom: 18,
+          maxZoom: 19
+        }
+      ),
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxNativeZoom: 18,
+          maxZoom: 19
+        }
+      )
+    ]);
+
     const baseLayers = {
-      "Clean Voyager": voyagerLayer,
-      "OpenStreetMap": osmStandardLayer,
-      "Satellite": esriSatelliteLayer
+      "Clean Topo & Streets": esriTopoLayer,
+      "Detailed Roads": esriStreetsLayer,
+      "Minimal Light": esriLightCanvasLayer,
+      "Satellite + Labels": esriSatelliteHybridLayer
     };
 
-    let defaultLayer = voyagerLayer;
+    let defaultLayer = esriTopoLayer;
+
+    // When served over http:// or https:// (localhost or hosted site), also add
+    // OpenFreeMap (100% free, unlimited, no API key) & OpenStreetMap (sends Referer)
+    const isWebOrigin =
+      window.location.protocol === "http:" || window.location.protocol === "https:";
+
+    if (isWebOrigin && typeof L.maplibreGL === "function") {
+      try {
+        const openFreeMapBright = L.maplibreGL({
+          style: "https://tiles.openfreemap.org/styles/bright",
+          attribution:
+            '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; OpenStreetMap'
+        });
+        baseLayers["OpenFreeMap Vector"] = openFreeMapBright;
+      } catch (err) {
+        console.warn("OpenFreeMap vector layer unavailable:", err);
+      }
+    }
+
+    if (isWebOrigin) {
+      baseLayers["OpenStreetMap"] = L.tileLayer(
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19,
+          referrerPolicy: "origin"
+        }
+      );
+    }
+
+    // Optional CARTO API key layer (only added if CARTO_API_KEY is configured)
+    if (hasValidKey(cfg.CARTO_API_KEY)) {
+      const cartoKey = encodeURIComponent(cfg.CARTO_API_KEY.trim());
+      baseLayers["CARTO Voyager"] = L.tileLayer(
+        `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${cartoKey}`,
+        {
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          subdomains: "abcd",
+          maxZoom: 20
+        }
+      );
+    }
 
     // Optional MapTiler API key layers
     if (hasValidKey(cfg.MAPTILER_API_KEY)) {
@@ -138,6 +218,35 @@
     routeLayer = L.layerGroup().addTo(mapInstance);
     markersLayer = L.layerGroup().addTo(mapInstance);
 
+    // Wire photo preview & fallback inside Leaflet popups when opened
+    mapInstance.on("popupopen", (e) => {
+      const popupEl = e.popup && e.popup.getElement();
+      if (!popupEl || !activeTrip || !window.TripGallery) return;
+
+      popupEl.querySelectorAll("img[data-fallback]").forEach((img) => {
+        img.onerror = () => {
+          if (img.dataset.fallback && img.src !== img.dataset.fallback) {
+            img.src = img.dataset.fallback;
+          }
+        };
+      });
+
+      const photoBtn = popupEl.querySelector("[data-popup-photo-order]");
+      if (photoBtn) {
+        photoBtn.onclick = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const stopOrder = Number(photoBtn.dataset.popupPhotoOrder);
+          const allPhotos = window.TripGallery.collectTripPhotos(activeTrip);
+          const startIdx = Math.max(
+            0,
+            allPhotos.findIndex((p) => p.stopOrder === stopOrder)
+          );
+          window.TripGallery.open(allPhotos, startIdx);
+        };
+      }
+    });
+
     // Toolbar buttons
     const resetBtn = document.getElementById("reset-map-btn");
     if (resetBtn) {
@@ -158,11 +267,13 @@
     return mapInstance;
   }
 
-  function createNumberedIcon(order, color) {
+  function createNumberedIcon(order, color, isActive) {
     return L.divIcon({
       className: "stop-pin-wrapper",
       html: `
-        <div class="stop-pin" style="--pin-color: ${escapeHtml(color)}">
+        <div class="stop-pin ${isActive ? "is-active" : ""}" style="--pin-color: ${escapeHtml(
+        color
+      )}">
           <span class="stop-pin__num">${escapeHtml(String(order))}</span>
         </div>
       `,
@@ -173,21 +284,116 @@
     });
   }
 
-  function buildPopupHtml(stop, totalStops, color) {
+  function buildNavigationUrls(lat, lng) {
+    return {
+      waze: `https://waze.com/ul?ll=${encodeURIComponent(`${lat},${lng}`)}&navigate=yes`,
+      gmaps: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+        `${lat},${lng}`
+      )}`
+    };
+  }
+
+  function buildPopupHtml(stop, totalStops, trip) {
+    const i18n = window.TripI18n;
+    const isRtl = i18n ? i18n.isRtl() : false;
+    const color = (trip && trip.color) || "#e07a5f";
+    const nav = buildNavigationUrls(stop.lat, stop.lng);
+    const stopPhotos = window.TripGallery
+      ? window.TripGallery.normalizeStopPhotos(stop, trip)
+      : [];
+
+    const stopName = i18n ? i18n.field(stop, "name") : stop.name;
+    const stopDesc = i18n ? i18n.field(stop, "description") : stop.description;
+    const stopDuration = i18n ? i18n.field(stop, "duration") : stop.duration;
+    const stepText = i18n
+      ? i18n.t("stopOfTotal", stop.order, totalStops)
+      : `Stop ${stop.order} of ${totalStops}`;
+    const stayLabel = i18n ? i18n.t("stayLabel") : "Stay:";
+    const wazeLabel = i18n ? i18n.t("waze") : "Waze";
+    const gmapsLabel = i18n ? i18n.t("googleMaps") : "Google Maps";
+
+    let photoSectionHtml = "";
+    if (stopPhotos.length > 0) {
+      const first = stopPhotos[0];
+      const countLabel =
+        stopPhotos.length === 1
+          ? i18n
+            ? i18n.t("viewPhotoSingle")
+            : "View previous trip photo"
+          : i18n
+          ? i18n.t("viewPhotoPlural", stopPhotos.length)
+          : `View ${stopPhotos.length} photos`;
+      photoSectionHtml = `
+        <button
+          type="button"
+          class="popup-photo-btn"
+          data-popup-photo-order="${escapeHtml(String(stop.order))}"
+        >
+          <img
+            class="popup-photo-btn__img"
+            src="${escapeHtml(first.thumbSrc || first.src)}"
+            data-fallback="${escapeHtml(first.fallbackSrc)}"
+            alt="${escapeHtml(first.caption)}"
+            width="235"
+            height="108"
+            loading="lazy"
+            decoding="async"
+          />
+          <span class="popup-photo-btn__overlay">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+            <span>${escapeHtml(countLabel)}</span>
+          </span>
+        </button>
+      `;
+    }
+
     return `
-      <div class="stop-popup" style="--pin-color: ${escapeHtml(color)}">
+      <div class="stop-popup" dir="${isRtl ? "rtl" : "ltr"}" style="--pin-color: ${escapeHtml(
+      color
+    )}">
         <div class="stop-popup__header">
-          <span class="stop-popup__step">Stop ${escapeHtml(String(stop.order))} of ${totalStops}</span>
+          <span class="stop-popup__step">${escapeHtml(stepText)}</span>
           <span class="stop-popup__time">${escapeHtml(stop.time)}</span>
         </div>
-        <h3 class="stop-popup__title">${escapeHtml(stop.name)}</h3>
-        <p class="stop-popup__desc">${escapeHtml(stop.description)}</p>
-        <div class="stop-popup__meta">Stay duration: ${escapeHtml(stop.duration)}</div>
+        <h3 class="stop-popup__title">${escapeHtml(stopName)}</h3>
+        <p class="stop-popup__desc">${escapeHtml(stopDesc)}</p>
+        ${photoSectionHtml}
+        <div class="stop-popup__meta">${escapeHtml(stayLabel)} ${escapeHtml(stopDuration)}</div>
+        <div class="popup-nav">
+          <a
+            class="nav-chip nav-chip--waze"
+            href="${escapeHtml(nav.waze)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+            </svg>
+            <span>${escapeHtml(wazeLabel)}</span>
+          </a>
+          <a
+            class="nav-chip nav-chip--gmaps"
+            href="${escapeHtml(nav.gmaps)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span>${escapeHtml(gmapsLabel)}</span>
+          </a>
+        </div>
       </div>
     `;
   }
 
   function updateRouteStatusPill(trip, info) {
+    lastRouteInfo = info;
     const pill = document.getElementById("route-status");
     if (!pill) return;
 
@@ -196,27 +402,34 @@
       return;
     }
 
+    const i18n = window.TripI18n;
     const color = trip.color || "#e07a5f";
     pill.style.setProperty("--route-color", color);
     pill.hidden = false;
 
     if (info && info.loading) {
+      const loadingText = i18n ? i18n.t("tracingRoute") : "Tracing road route...";
       pill.innerHTML = `
         <span class="route-pill__dot"></span>
-        <span>Tracing road route...</span>
+        <span>${escapeHtml(loadingText)}</span>
       `;
       return;
     }
 
     if (info && typeof info.distanceKm === "number") {
-      const kmText =
+      const kmVal =
         info.distanceKm >= 10
-          ? `${Math.round(info.distanceKm)} km`
-          : `${info.distanceKm.toFixed(1)} km`;
+          ? String(Math.round(info.distanceKm))
+          : info.distanceKm.toFixed(1);
+      const kmText = i18n ? i18n.t("kmUnit", kmVal) : `${kmVal} km`;
       const mins = Math.round((info.durationSec || 0) / 60);
       const timeText =
         mins >= 60
-          ? `${Math.floor(mins / 60)}h ${mins % 60}m drive`
+          ? i18n
+            ? i18n.t("driveHoursMins", Math.floor(mins / 60), mins % 60)
+            : `${Math.floor(mins / 60)}h ${mins % 60}m drive`
+          : i18n
+          ? i18n.t("driveMins", mins)
           : `${mins} min drive`;
 
       pill.innerHTML = `
@@ -226,9 +439,16 @@
       return;
     }
 
+    const stopsText = i18n
+      ? i18n.t("stopsCount", trip.stops.length)
+      : `${trip.stops.length} stops`;
+    const directText = i18n ? i18n.t("directPathSuffix") : "direct path";
+
     pill.innerHTML = `
       <span class="route-pill__dot"></span>
-      <span>${trip.stops.length} stops <span class="route-pill__muted">&bull; direct path</span></span>
+      <span>${escapeHtml(stopsText)} <span class="route-pill__muted">&bull; ${escapeHtml(
+      directText
+    )}</span></span>
     `;
   }
 
@@ -443,6 +663,7 @@
 
     const renderToken = ++activeRenderToken;
     activeTrip = trip;
+    activeSelectedOrder = null;
 
     const color = trip.color || "#e07a5f";
     const sortedStops = [...(trip.stops || [])].sort(
@@ -451,6 +672,7 @@
 
     markersLayer.clearLayers();
     routeLayer.clearLayers();
+    markersByOrder.clear();
 
     if (sortedStops.length === 0) {
       activeRouteLatLngs = [];
@@ -459,14 +681,16 @@
     }
 
     // 1. Place numbered custom markers for each stop
+    const i18n = window.TripI18n;
     sortedStops.forEach((stop) => {
+      const stopName = i18n ? i18n.field(stop, "name") : stop.name;
       const marker = L.marker([stop.lat, stop.lng], {
-        icon: createNumberedIcon(stop.order, color),
-        title: `${stop.order}. ${stop.name}`
+        icon: createNumberedIcon(stop.order, color, false),
+        title: `${stop.order}. ${stopName}`
       });
 
       marker.bindTooltip(
-        `${escapeHtml(String(stop.order))}. ${escapeHtml(stop.name)} (${escapeHtml(
+        `${escapeHtml(String(stop.order))}. ${escapeHtml(stopName)} (${escapeHtml(
           stop.time
         )})`,
         {
@@ -475,11 +699,19 @@
         }
       );
 
-      marker.bindPopup(buildPopupHtml(stop, sortedStops.length, color), {
-        closeButton: true
+      marker.bindPopup(buildPopupHtml(stop, sortedStops.length, trip), {
+        closeButton: true,
+        autoPanPaddingTopLeft: [24, 68],
+        autoPanPaddingBottomRight: [24, 48]
+      });
+
+      marker.on("click", () => {
+        setActiveMarker(stop.order);
+        stopSelectCallbacks.forEach((cb) => cb(stop.order));
       });
 
       marker.addTo(markersLayer);
+      markersByOrder.set(Number(stop.order), { marker, stop });
     });
 
     // 2. Draw instant stop-to-stop preview line & fit bounds right away
@@ -522,8 +754,100 @@
     }
   }
 
+  function setActiveMarker(order) {
+    activeSelectedOrder = Number(order);
+    const color = (activeTrip && activeTrip.color) || "#e07a5f";
+
+    markersByOrder.forEach(({ marker, stop }, stopOrder) => {
+      const isSelected = stopOrder === activeSelectedOrder;
+      marker.setZIndexOffset(isSelected ? 1000 : 0);
+      const el = marker.getElement();
+      if (el) {
+        const pin = el.querySelector(".stop-pin");
+        if (pin) {
+          pin.classList.toggle("is-active", isSelected);
+        }
+      } else {
+        marker.setIcon(createNumberedIcon(stop.order, color, isSelected));
+      }
+    });
+  }
+
+  function getPreferredStopZoom() {
+    if (!activeRouteLatLngs.length) return 14;
+    const bounds = L.latLngBounds(activeRouteLatLngs);
+    const span = Math.max(
+      Math.abs(bounds.getNorth() - bounds.getSouth()),
+      Math.abs(bounds.getEast() - bounds.getWest())
+    );
+    // City-scale walks (e.g., Jerusalem Old City) zoom closer than highway trips
+    if (span < 0.08) return 16;
+    if (span < 0.35) return 14;
+    return 13;
+  }
+
+  function focusStop(order) {
+    if (!mapInstance) return;
+    const entry = markersByOrder.get(Number(order));
+    if (!entry) return;
+
+    const { marker, stop } = entry;
+    setActiveMarker(order);
+
+    const targetZoom = Math.max(mapInstance.getZoom(), getPreferredStopZoom());
+    let targetLatLng = L.latLng(stop.lat, stop.lng);
+
+    // Offset center on mobile when bottom sheet covers the lower portion of the screen
+    if (window.innerWidth <= 860) {
+      const panel = document.getElementById("trip-panel");
+      const sheetState = panel ? panel.dataset.sheetState : "half";
+      if (sheetState !== "collapsed") {
+        const mapHeight = mapInstance.getSize().y || window.innerHeight;
+        const offsetY = Math.round(mapHeight * 0.16);
+        const point = mapInstance.project(targetLatLng, targetZoom);
+        targetLatLng = mapInstance.unproject([point.x, point.y + offsetY], targetZoom);
+      }
+    }
+
+    mapInstance.once("moveend", () => {
+      marker.openPopup();
+    });
+
+    mapInstance.flyTo(targetLatLng, targetZoom, {
+      duration: 0.55
+    });
+  }
+
+  function onStopSelect(callback) {
+    if (typeof callback === "function") {
+      stopSelectCallbacks.push(callback);
+    }
+  }
+
+  /**
+   * Re-translates marker tooltips, popups, and route pill in place when toggling English <-> Hebrew.
+   */
+  function refreshLocalization() {
+    if (!activeTrip) return;
+    const i18n = window.TripI18n;
+    const totalStops = markersByOrder.size;
+
+    markersByOrder.forEach(({ marker, stop }) => {
+      const stopName = i18n ? i18n.field(stop, "name") : stop.name;
+      marker.setTooltipContent(
+        `${escapeHtml(String(stop.order))}. ${escapeHtml(stopName)} (${escapeHtml(
+          stop.time
+        )})`
+      );
+      marker.setPopupContent(buildPopupHtml(stop, totalStops, activeTrip));
+    });
+
+    updateRouteStatusPill(activeTrip, lastRouteInfo);
+  }
+
   function resetOverview() {
     if (!mapInstance) return;
+    mapInstance.closePopup();
     mapInstance.flyTo(ISRAEL_CENTER, ISRAEL_DEFAULT_ZOOM, {
       duration: 0.75
     });
@@ -537,6 +861,10 @@
     initMap,
     renderTrip,
     fitActiveTrip,
+    focusStop,
+    onStopSelect,
+    buildNavigationUrls,
+    refreshLocalization,
     resetOverview,
     getMap
   };
