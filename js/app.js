@@ -334,6 +334,11 @@
     state.activeTripId = tripId;
     renderSelectors();
     renderActiveTrip();
+
+    const activeTrip = state.trips.find((t) => t.id === tripId);
+    if (activeTrip) {
+      window.TripMapView.renderTrip(activeTrip, { animate: true });
+    }
   }
 
   /**
@@ -449,6 +454,7 @@
       state.activeTripId = state.trips[0].id;
       renderSelectors();
       renderActiveTrip();
+      window.TripMapView.renderTrip(state.trips[0], { animate: false });
     }
 
     els.select.addEventListener("change", (e) => {
