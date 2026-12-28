@@ -70,6 +70,12 @@ Drop `.jpg` or `.webp` photos into `images/trips/` and reference them in `data/t
 
 ---
 
+## APIs & External Services
+
+See **[APIS.md](APIS.md)** for a complete list of every map, routing, live weather, elevation, geolocation, and navigation API used in this project and its purpose.
+
+---
+
 ## Local Preview
 
 Run a local static server from the project folder:

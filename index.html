@@ -14,8 +14,11 @@
   <meta property="og:description" content="Interactive routes, stop schedules, Waze/Google Maps navigation, and trip photos across Israel." />
   <meta property="og:image" content="https://commons.wikimedia.org/wiki/Special:FilePath/Aerial_view_of_Masada_(Israel)_02.jpg?width=1200" />
 
-  <!-- Favicon -->
+  <!-- Favicon & PWA Manifest -->
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
   <!-- Fonts (Plus Jakarta Sans for Latin + Manrope for Cyrillic + Heebo for Hebrew RTL) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -101,7 +104,12 @@
         <section class="panel__section" aria-labelledby="trips-heading">
           <div class="section-header">
             <h2 id="trips-heading" class="section-title" data-i18n="featuredTrips">Featured Trips</h2>
-            <span id="trip-count" class="badge-subtle">0 routes</span>
+            <div class="section-header__actions">
+              <span id="trip-count" class="badge-subtle">0 routes</span>
+              <button id="open-builder-btn" type="button" class="btn-builder-open" data-i18n="builderOpenBtn">
+                + Trip Builder
+              </button>
+            </div>
           </div>
 
           <!-- Instant Search Input -->
@@ -148,15 +156,58 @@
           <!-- Populated by app.js -->
         </section>
 
-        <!-- Itinerary Timeline -->
-        <section class="panel__section" aria-labelledby="timeline-heading">
-          <div class="section-header">
-            <h2 id="timeline-heading" class="section-title" data-i18n="scheduleStops">Trip Schedule &amp; Stops</h2>
-            <span id="stops-count" class="badge-subtle">0 stops</span>
+        <!-- Phase 6 Segmented Content Tabs: Schedule | Elevation | Packing & Tips -->
+        <section class="panel__section" aria-label="Trip details tabs">
+          <div class="trip-tabs" role="tablist">
+            <button
+              id="tab-btn-itinerary"
+              class="trip-tab is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-tab="itinerary"
+            >
+              Schedule
+            </button>
+            <button
+              id="tab-btn-elevation"
+              class="trip-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-tab="elevation"
+            >
+              Elevation
+            </button>
+            <button
+              id="tab-btn-packing"
+              class="trip-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-tab="packing"
+            >
+              Packing
+            </button>
           </div>
-          <ol id="timeline-list" class="timeline">
-            <!-- Populated by app.js -->
-          </ol>
+
+          <!-- Tab 1: Itinerary Timeline -->
+          <div id="tab-pane-itinerary" class="tab-pane" role="tabpanel">
+            <span id="stops-count" class="sr-only">0 stops</span>
+            <ol id="timeline-list" class="timeline">
+              <!-- Populated by app.js -->
+            </ol>
+          </div>
+
+          <!-- Tab 2: Interactive Route Elevation Profile -->
+          <div id="tab-pane-elevation" class="tab-pane" role="tabpanel" hidden>
+            <div id="elevation-container"></div>
+          </div>
+
+          <!-- Tab 3: Packing Checklist & Traveler Tips -->
+          <div id="tab-pane-packing" class="tab-pane" role="tabpanel" hidden>
+            <div id="packing-container"></div>
+          </div>
         </section>
       </div>
     </aside>
@@ -170,6 +221,18 @@
         <div id="route-status" class="route-pill" hidden aria-live="polite"></div>
 
         <div class="map-toolbar__actions">
+          <button id="my-location-btn" class="map-fab" type="button" title="Show my current GPS location">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="7"/>
+              <circle cx="12" cy="12" r="2"/>
+              <line x1="12" y1="2" x2="12" y2="5"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+              <line x1="2" y1="12" x2="5" y2="12"/>
+              <line x1="19" y1="12" x2="22" y2="12"/>
+            </svg>
+            <span data-i18n="myLocation">My GPS</span>
+          </button>
+
           <button id="fit-trip-btn" class="map-fab" type="button" title="Zoom to current trip route">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="15 3 21 3 21 9"/>
@@ -259,6 +322,16 @@
     </div>
   </div>
 
+  <!-- Visual Trip Builder Modal (Phase 6) -->
+  <div
+    id="trip-builder-modal"
+    class="builder-modal"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-label="Visual Trip Builder"
+  ></div>
+
   <!-- Toast Notification (for Share Link copy confirmation) -->
   <div id="app-toast" class="toast" hidden role="status" aria-live="polite"></div>
 
@@ -277,6 +350,8 @@
   <script src="js/i18n.js"></script>
   <script src="js/map.js"></script>
   <script src="js/gallery.js"></script>
+  <script src="js/extras.js"></script>
+  <script src="js/builder.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
