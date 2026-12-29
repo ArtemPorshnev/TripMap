@@ -17,6 +17,12 @@ window.TripConfig = {
   MAPTILER_API_KEY: "",
   GOOGLE_MAPS_API_KEY: "",
 
+  // Optional custom Overpass API endpoint (defaults to overpass-api.de + public mirror failover)
+  OVERPASS_API_URL: "",
+
+  // Optional custom RainViewer Weather Maps JSON endpoint
+  RAINVIEWER_API_URL: "",
+
   // OpenRouteService routing profile: "driving-car" | "foot-hiking" | "cycling-regular"
   ROUTING_PROFILE: "driving-car",
 

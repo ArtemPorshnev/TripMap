@@ -8,6 +8,7 @@
 
   let mapInstance = null;
   let markersLayer = null;
+  let poiLayer = null;
   let routeLayer = null;
   let activeTrip = null;
   let activeRouteLatLngs = [];
@@ -15,6 +16,11 @@
   let activeSelectedOrder = null;
   let lastRouteInfo = null;
   let activeWeatherByOrder = new Map();
+  let activeWeatherDayIdx = 0;
+  let wxOverlayVisible = true;
+  let wxOverlayLayer = null;
+  let activePois = [];
+  let activePoiCategories = new Set();
   let gpsLayer = null;
   let pickerHandler = null;
 
@@ -55,6 +61,11 @@
     });
 
     L.control.zoom({ position: "bottomright" }).addTo(mapInstance);
+
+    // Dedicated radar overlay pane above base map tiles (200) and below routes/markers (400+)
+    const radarPane = mapInstance.createPane("radarPane");
+    radarPane.style.zIndex = "350";
+    radarPane.style.pointerEvents = "none";
 
     // =========================================================================
     // 100% FREE, NO-API-KEY MAP LAYERS (Work on both file:// and http/https!)
@@ -218,9 +229,11 @@
     defaultLayer.addTo(mapInstance);
     L.control.layers(baseLayers, null, { position: "bottomleft" }).addTo(mapInstance);
 
-    // Layer groups for active trip route, stop pins & live GPS location
+    // Layer groups for active trip route, Overpass POIs, stop pins & live GPS location
     routeLayer = L.layerGroup().addTo(mapInstance);
+    poiLayer = L.layerGroup().addTo(mapInstance);
     markersLayer = L.layerGroup().addTo(mapInstance);
+    wxOverlayLayer = L.layerGroup().addTo(mapInstance);
     gpsLayer = L.layerGroup().addTo(mapInstance);
 
     // Wire photo preview & fallback inside Leaflet popups when opened
@@ -317,12 +330,70 @@
     const wazeLabel = i18n ? i18n.t("waze") : "Waze";
     const gmapsLabel = i18n ? i18n.t("googleMaps") : "Google Maps";
 
-    const wx = activeWeatherByOrder.get(Number(stop.order));
-    const wxBadgeHtml = wx
-      ? `<span class="stop-popup__wx" title="${escapeHtml(wx.label)}">${escapeHtml(
-          `${wx.icon} ${wx.tempC}°C`
+    const wxRaw = activeWeatherByOrder.get(Number(stop.order));
+    const snap =
+      wxRaw && window.TripExtras && typeof window.TripExtras.getStopDayView === "function"
+        ? window.TripExtras.getStopDayView(wxRaw, activeWeatherDayIdx)
+        : wxRaw
+        ? {
+            isLive: true,
+            icon: wxRaw.icon,
+            label: wxRaw.label,
+            badgeText: `${wxRaw.icon} ${wxRaw.tempC}°C`,
+            tempC: wxRaw.tempC
+          }
+        : null;
+
+    const wxBadgeHtml = snap
+      ? `<span class="stop-popup__wx" title="${escapeHtml(snap.label)}">${escapeHtml(
+          snap.badgeText
         )}</span>`
       : "";
+
+    let extendedWxHtml = "";
+    if (snap) {
+      const chips = [];
+      if (snap.isLive && typeof snap.feelsLikeC === "number") {
+        chips.push(
+          `<span class="stop-popup__wx-chip">${escapeHtml(
+            i18n ? i18n.t("wxFeelsLike", snap.feelsLikeC) : `Feels ${snap.feelsLikeC}°C`
+          )}</span>`
+        );
+      }
+      if (typeof snap.windKmh === "number") {
+        chips.push(
+          `<span class="stop-popup__wx-chip">💨 ${escapeHtml(
+            i18n ? i18n.t("wxWind", snap.windKmh) : `${snap.windKmh} km/h`
+          )}</span>`
+        );
+      }
+      if (typeof snap.uvMax === "number") {
+        const uvCls = snap.uvMax >= 6 ? "stop-popup__wx-chip--warn" : "";
+        chips.push(
+          `<span class="stop-popup__wx-chip ${uvCls}">☀️ ${escapeHtml(
+            i18n ? i18n.t("wxUv", snap.uvMax) : `UV ${snap.uvMax}`
+          )}</span>`
+        );
+      }
+      if (typeof snap.rainProb === "number") {
+        const rainCls = snap.rainProb >= 30 ? "stop-popup__wx-chip--rain" : "";
+        chips.push(
+          `<span class="stop-popup__wx-chip ${rainCls}">💧 ${escapeHtml(
+            i18n ? i18n.t("wxRainProb", snap.rainProb) : `${snap.rainProb}% rain`
+          )}</span>`
+        );
+      }
+      if (snap.sunrise && snap.sunset) {
+        chips.push(
+          `<span class="stop-popup__wx-chip">🌅 ${escapeHtml(snap.sunrise)} &bull; 🌇 ${escapeHtml(
+            snap.sunset
+          )}</span>`
+        );
+      }
+      if (chips.length > 0) {
+        extendedWxHtml = `<div class="stop-popup__wx-grid">${chips.join("")}</div>`;
+      }
+    }
 
     let photoSectionHtml = "";
     if (stopPhotos.length > 0) {
@@ -376,6 +447,7 @@
         </div>
         <h3 class="stop-popup__title">${escapeHtml(stopName)}</h3>
         <p class="stop-popup__desc">${escapeHtml(stopDesc)}</p>
+        ${extendedWxHtml}
         ${photoSectionHtml}
         <div class="stop-popup__meta">${escapeHtml(stayLabel)} ${escapeHtml(stopDuration)}</div>
         <div class="popup-nav">
@@ -651,7 +723,7 @@
     }
 
     return {
-      paddingTopLeft: isMobile ? [28, 62] : [52, 64],
+      paddingTopLeft: isMobile ? [28, 96] : [52, 102],
       paddingBottomRight: isMobile ? [28, Math.max(64, bottomPad)] : [52, 52],
       maxZoom: 15,
       animate: Boolean(animate),
@@ -687,8 +759,11 @@
     );
 
     markersLayer.clearLayers();
+    if (poiLayer) poiLayer.clearLayers();
+    if (wxOverlayLayer) wxOverlayLayer.clearLayers();
     routeLayer.clearLayers();
     markersByOrder.clear();
+    activePois = [];
 
     if (sortedStops.length === 0) {
       activeRouteLatLngs = [];
@@ -696,13 +771,14 @@
       return;
     }
 
-    // 1. Place numbered custom markers for each stop
+    // 1. Place numbered custom markers for each stop (zIndexOffset keeps route stops above POI pins)
     const i18n = window.TripI18n;
     sortedStops.forEach((stop) => {
       const stopName = i18n ? i18n.field(stop, "name") : stop.name;
       const marker = L.marker([stop.lat, stop.lng], {
         icon: createNumberedIcon(stop.order, color, false),
-        title: `${stop.order}. ${stopName}`
+        title: `${stop.order}. ${stopName}`,
+        zIndexOffset: 400
       });
 
       marker.bindTooltip(
@@ -779,7 +855,7 @@
 
     markersByOrder.forEach(({ marker, stop }, stopOrder) => {
       const isSelected = stopOrder === activeSelectedOrder;
-      marker.setZIndexOffset(isSelected ? 1000 : 0);
+      marker.setZIndexOffset(isSelected ? 1000 : 400);
       const el = marker.getElement();
       if (el) {
         const pin = el.querySelector(".stop-pin");
@@ -862,15 +938,92 @@
     });
 
     updateRouteStatusPill(activeTrip, lastRouteInfo);
+    if (activePois.length > 0) {
+      drawFilteredPois();
+    }
+    drawWeatherCallouts();
   }
 
-  function setStopWeather(weatherMap) {
+  function drawWeatherCallouts() {
+    if (!wxOverlayLayer) return;
+    wxOverlayLayer.clearLayers();
+
+    if (!wxOverlayVisible || !activeTrip || activeWeatherByOrder.size === 0) return;
+    const i18n = window.TripI18n;
+
+    markersByOrder.forEach(({ marker, stop }, stopOrder) => {
+      const wxRaw = activeWeatherByOrder.get(Number(stopOrder));
+      if (!wxRaw) return;
+      const snap =
+        window.TripExtras && typeof window.TripExtras.getStopDayView === "function"
+          ? window.TripExtras.getStopDayView(wxRaw, activeWeatherDayIdx)
+          : null;
+      if (!snap) return;
+
+      const extraTag =
+        typeof snap.rainProb === "number" && snap.rainProb >= 30
+          ? `💧${snap.rainProb}%`
+          : typeof snap.uvMax === "number" && snap.uvMax >= 6
+          ? `${i18n ? i18n.t("wxUv", snap.uvMax) : `UV ${snap.uvMax}`}`
+          : typeof snap.windKmh === "number"
+          ? `💨${snap.windKmh}`
+          : "";
+
+      const calloutMarker = L.marker([stop.lat, stop.lng], {
+        icon: L.divIcon({
+          className: "wx-callout-wrapper",
+          html: `
+            <div class="wx-callout" title="${escapeHtml(snap.label)}">
+              <span>${escapeHtml(snap.badgeText)}</span>
+              ${
+                extraTag
+                  ? `<span class="wx-callout__sub">${escapeHtml(extraTag)}</span>`
+                  : ""
+              }
+            </div>
+          `,
+          iconSize: [0, 0],
+          iconAnchor: [-19, 32]
+        }),
+        zIndexOffset: 360
+      });
+
+      calloutMarker.on("click", () => {
+        setActiveMarker(stop.order);
+        marker.openPopup();
+        stopSelectCallbacks.forEach((cb) => cb(stop.order));
+      });
+
+      calloutMarker.addTo(wxOverlayLayer);
+    });
+  }
+
+  function setStopWeather(weatherMap, dayIdx) {
     activeWeatherByOrder = weatherMap instanceof Map ? weatherMap : new Map();
+    if (typeof dayIdx === "number") {
+      activeWeatherDayIdx = dayIdx;
+    }
     if (!activeTrip) return;
     const totalStops = markersByOrder.size;
     markersByOrder.forEach(({ marker, stop }) => {
       marker.setPopupContent(buildPopupHtml(stop, totalStops, activeTrip));
     });
+    drawWeatherCallouts();
+  }
+
+  function setWeatherDayIndex(dayIdx) {
+    activeWeatherDayIdx = Number(dayIdx) || 0;
+    if (!activeTrip) return;
+    const totalStops = markersByOrder.size;
+    markersByOrder.forEach(({ marker, stop }) => {
+      marker.setPopupContent(buildPopupHtml(stop, totalStops, activeTrip));
+    });
+    drawWeatherCallouts();
+  }
+
+  function setWeatherOverlayVisible(visible) {
+    wxOverlayVisible = Boolean(visible);
+    drawWeatherCallouts();
   }
 
   function onRouteReady(callback) {
@@ -1132,6 +1285,149 @@
     }
   }
 
+  function createPoiIcon(catMeta) {
+    return L.divIcon({
+      className: "poi-pin-wrapper",
+      html: `
+        <div class="poi-pin" style="--poi-color: ${escapeHtml(catMeta.color)}">
+          ${catMeta.iconSvg}
+        </div>
+      `,
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
+      popupAnchor: [0, -14],
+      tooltipAnchor: [0, -14]
+    });
+  }
+
+  function buildPoiPopupHtml(poi, catMeta) {
+    const i18n = window.TripI18n;
+    const isRtl = i18n ? i18n.isRtl() : false;
+    const overpass = window.TripOverpass;
+    const catLabel = i18n ? i18n.t(catMeta.i18nKey) : poi.category;
+    const title = overpass ? overpass.getPoiDisplayName(poi) : poi.name || catLabel;
+    const distLabel = i18n
+      ? i18n.t("poiDistFromStop", poi.distMeters, poi.nearestStopOrder)
+      : `${poi.distMeters} m from Stop ${poi.nearestStopOrder}`;
+    const nav = buildNavigationUrls(poi.lat, poi.lng);
+    const wazeLabel = i18n ? i18n.t("waze") : "Waze";
+    const gmapsLabel = i18n ? i18n.t("googleMaps") : "Google Maps";
+    const sourceLabel = i18n ? i18n.t("poiSourceOsm") : "OpenStreetMap • Overpass API";
+
+    const tagsHtmlParts = [];
+    if (poi.fee === "no") {
+      tagsHtmlParts.push(
+        `<span class="poi-tag poi-tag--good">${escapeHtml(
+          i18n ? i18n.t("poiFree") : "Free"
+        )}</span>`
+      );
+    } else if (poi.fee === "yes") {
+      tagsHtmlParts.push(
+        `<span class="poi-tag">${escapeHtml(i18n ? i18n.t("poiPaid") : "Paid")}</span>`
+      );
+    }
+    if (poi.wheelchair === "yes") {
+      tagsHtmlParts.push(
+        `<span class="poi-tag poi-tag--good">${escapeHtml(
+          i18n ? i18n.t("poiAccessible") : "Wheelchair accessible"
+        )}</span>`
+      );
+    }
+    if (poi.openingHours) {
+      tagsHtmlParts.push(
+        `<span class="poi-tag" dir="ltr">${escapeHtml(poi.openingHours)}</span>`
+      );
+    }
+
+    const tagsRow =
+      tagsHtmlParts.length > 0
+        ? `<div class="poi-popup__tags">${tagsHtmlParts.join("")}</div>`
+        : "";
+
+    return `
+      <div class="stop-popup poi-popup" dir="${isRtl ? "rtl" : "ltr"}" style="--pin-color: ${escapeHtml(
+      catMeta.color
+    )}">
+        <div class="stop-popup__header">
+          <span class="stop-popup__step">${escapeHtml(catLabel)}</span>
+          <span class="stop-popup__time">${escapeHtml(distLabel)}</span>
+        </div>
+        <h3 class="stop-popup__title">${escapeHtml(title)}</h3>
+        ${tagsRow}
+        <div class="popup-nav">
+          <a
+            class="nav-chip nav-chip--waze"
+            href="${escapeHtml(nav.waze)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>${escapeHtml(wazeLabel)}</span>
+          </a>
+          <a
+            class="nav-chip nav-chip--gmaps"
+            href="${escapeHtml(nav.gmaps)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>${escapeHtml(gmapsLabel)}</span>
+          </a>
+        </div>
+        <div class="poi-popup__source">${escapeHtml(sourceLabel)}</div>
+      </div>
+    `;
+  }
+
+  function drawFilteredPois() {
+    if (!poiLayer || !window.TripOverpass) return;
+    poiLayer.clearLayers();
+
+    if (!activePois.length || activePoiCategories.size === 0) return;
+    const i18n = window.TripI18n;
+
+    activePois.forEach((poi) => {
+      if (!activePoiCategories.has(poi.category)) return;
+      const catMeta = window.TripOverpass.getCategoryMeta(poi.category);
+      if (!catMeta) return;
+
+      const title = window.TripOverpass.getPoiDisplayName(poi);
+      const distText = i18n
+        ? i18n.t("poiDistFromStop", poi.distMeters, poi.nearestStopOrder)
+        : `${poi.distMeters} m from Stop ${poi.nearestStopOrder}`;
+
+      const marker = L.marker([poi.lat, poi.lng], {
+        icon: createPoiIcon(catMeta),
+        zIndexOffset: -120
+      });
+
+      marker.bindTooltip(`${escapeHtml(title)} (${escapeHtml(distText)})`, {
+        direction: "top",
+        className: "stop-tooltip"
+      });
+
+      marker.bindPopup(buildPoiPopupHtml(poi, catMeta), {
+        closeButton: true,
+        autoPanPaddingTopLeft: [24, 96],
+        autoPanPaddingBottomRight: [24, 48]
+      });
+
+      marker.addTo(poiLayer);
+    });
+  }
+
+  function setPois(pois, activeCategorySet) {
+    activePois = Array.isArray(pois) ? pois : [];
+    if (activeCategorySet instanceof Set) {
+      activePoiCategories = new Set(activeCategorySet);
+    }
+    drawFilteredPois();
+  }
+
+  function setPoiCategoryFilter(activeCategorySet) {
+    activePoiCategories =
+      activeCategorySet instanceof Set ? new Set(activeCategorySet) : new Set();
+    drawFilteredPois();
+  }
+
   function resetOverview() {
     if (!mapInstance) return;
     mapInstance.closePopup();
@@ -1156,9 +1452,13 @@
     onStopSelect,
     onRouteReady,
     setStopWeather,
+    setWeatherDayIndex,
+    setWeatherOverlayVisible,
     locateUserGps,
     startCoordinatePick,
     cancelCoordinatePick,
+    setPois,
+    setPoiCategoryFilter,
     buildNavigationUrls,
     refreshLocalization,
     getActiveRoadLatLngs,

@@ -1409,11 +1409,11 @@ body.has-lightbox {
     font-size: 0.75rem;
   }
 
-  /* Position Leaflet zoom & layer switcher above bottom sheet on mobile */
+  /* Position Leaflet zoom & layer switcher below top toolbar + POI filter bar on mobile */
   .leaflet-bottom.leaflet-right,
   .leaflet-bottom.leaflet-left {
     bottom: auto;
-    top: 52px;
+    top: 86px;
   }
 
   .panel {
@@ -2178,6 +2178,539 @@ body.has-lightbox {
   }
 
   .map-fab span[data-i18n="myLocation"] {
+    display: none;
+  }
+}
+
+/* ===========================
+   OVERPASS API (OPENSTREETMAP) NEARBY PLACES FILTER BAR & POI PINS
+   =========================== */
+.poi-bar {
+  position: absolute;
+  top: 56px;
+  left: 14px;
+  right: 14px;
+  z-index: 790;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 3px;
+  pointer-events: auto;
+}
+
+.poi-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.poi-bar__label {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(26, 36, 51, 0.86);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.poi-bar__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38bdf8;
+}
+
+.poi-bar__label.is-loading .poi-bar__dot {
+  animation: poiLoadPulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes poiLoadPulse {
+  from {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+.poi-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(229, 224, 216, 0.95);
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(6px);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.14s ease;
+}
+
+.poi-chip:hover {
+  background: #ffffff;
+  color: var(--text-primary);
+  transform: translateY(-1px);
+}
+
+.poi-chip__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--poi-color, var(--text-secondary));
+}
+
+.poi-chip.is-active {
+  background: #ffffff;
+  border-color: var(--poi-color, var(--text-primary));
+  color: var(--text-primary);
+  box-shadow: 0 3px 10px rgba(26, 36, 51, 0.13);
+}
+
+.poi-chip.is-active .poi-chip__icon {
+  color: var(--poi-color, var(--text-primary));
+}
+
+.poi-chip__count {
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+
+.poi-chip.is-active .poi-chip__count {
+  background: var(--poi-color, var(--text-primary));
+  color: #ffffff;
+}
+
+.poi-chip--bulk {
+  background: rgba(242, 239, 233, 0.95);
+  color: var(--text-primary);
+}
+
+/* Compact Circular Overpass Map Pins (kept visually distinct from numbered route teardrops) */
+.poi-pin-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.poi-pin {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--poi-color, #2563eb);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 8px rgba(26, 36, 51, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.poi-pin-wrapper:hover .poi-pin {
+  transform: scale(1.18);
+  box-shadow: 0 5px 14px rgba(26, 36, 51, 0.35);
+}
+
+.poi-popup__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 8px;
+}
+
+.poi-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+.poi-tag--good {
+  background: #eaf7ee;
+  color: #1c743a;
+}
+
+.poi-popup__source {
+  margin-top: 7px;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .poi-bar {
+    top: 46px;
+    left: 10px;
+    right: 10px;
+    gap: 5px;
+  }
+
+  .poi-bar__label,
+  .poi-chip {
+    padding: 4px 9px;
+    font-size: 0.7rem;
+  }
+}
+
+/* ===========================
+   RAINVIEWER LIVE RADAR FILTER BUTTON & TIMELINE PLAYER
+   =========================== */
+.map-fab--radar.is-active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+  box-shadow: 0 3px 12px rgba(2, 132, 199, 0.24);
+}
+
+.radar-player {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 810;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(20, 29, 43, 0.9);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+  max-width: min(460px, calc(100% - 140px));
+}
+
+.radar-player[hidden] {
+  display: none;
+}
+
+.radar-player__loading {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.radar-player__play {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: #0284c7;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.radar-player__play:hover {
+  background: #0369a1;
+  transform: scale(1.06);
+}
+
+.radar-player__slider {
+  width: 120px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+  margin: 0;
+}
+
+.radar-player__time-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  direction: ltr;
+}
+
+.radar-player__time {
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.radar-player__live {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.radar-player__live[hidden] {
+  display: none;
+}
+
+.radar-player__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+
+.radar-player__grad {
+  width: 28px;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #93c5fd 0%, #0284c7 55%, #7c3aed 100%);
+}
+
+.radar-player__legend-text {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.radar-player__close {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.95rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.radar-player__close:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (max-width: 860px) {
+  .radar-player {
+    bottom: auto;
+    top: 82px;
+    left: 10px;
+    right: 10px;
+    transform: none;
+    max-width: none;
+    justify-content: space-between;
+    padding: 6px 10px;
+    gap: 7px;
+  }
+
+  .radar-player__slider {
+    flex: 1;
+    width: auto;
+    min-width: 70px;
+  }
+
+  /* Shift Leaflet zoom & layer controls down cleanly when radar player bar is open on mobile */
+  .map-stage.has-radar .leaflet-bottom.leaflet-right,
+  .map-stage.has-radar .leaflet-bottom.leaflet-left {
+    top: 126px;
+  }
+}
+
+@media (max-width: 520px) {
+  .radar-player__legend {
+    display: none;
+  }
+
+  .map-fab span[data-i18n="fitRoute"] {
+    display: none;
+  }
+}
+
+/* ===========================
+   OPEN-METEO (EXTENDED): 7-DAY FORECAST BAR, SOLAR/UV/WIND CHIPS & MAP WEATHER CALLOUTS
+   =========================== */
+.map-fab--wx.is-active {
+  background: #fef9c3;
+  border-color: #eab308;
+  color: #854d0e;
+  box-shadow: 0 3px 10px rgba(234, 179, 8, 0.22);
+}
+
+.wx-forecast-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--border-light);
+}
+
+.wx-day-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.wx-day-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.wx-day-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-light);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.wx-day-chip:hover {
+  border-color: #bfb5a6;
+  color: var(--text-primary);
+}
+
+.wx-day-chip.is-active {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: #ffffff;
+}
+
+.wx-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wx-meta-tag {
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.wx-meta-tag--warn {
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
+.wx-meta-tag--rain {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+/* Extended Weather Grid Inside Stop Map Popups */
+.stop-popup__wx-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 9px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.stop-popup__wx-chip {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.stop-popup__wx-chip--warn {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+
+.stop-popup__wx-chip--rain {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+/* Floating Per-Stop Weather Callout Pills on the Map (filterable via Weather button) */
+.wx-callout-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.wx-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(5px);
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", "Manrope", "Heebo", sans-serif;
+  font-size: 0.71rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.wx-callout:hover {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.24);
+}
+
+.wx-callout__sub {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding-inline-start: 4px;
+  border-inline-start: 1px solid #e2e8f0;
+}
+
+@media (max-width: 680px) {
+  .map-fab span[data-i18n="wxBtnLabel"],
+  .map-fab span[data-i18n="radarBtnLabel"] {
     display: none;
   }
 }

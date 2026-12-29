@@ -1,8 +1,9 @@
 /**
- * extras.js — Phase 6 Live Weather (Open-Meteo), Interactive SVG Elevation Profile & Packing Checklist
+ * extras.js — Open-Meteo (Extended: Live + 7-Day Forecast, Wind, UV, Sunrise/Sunset),
+ * Interactive SVG Elevation Profile & Persistent Packing Checklist
  */
 (function () {
-  const WEATHER_CACHE_PREFIX = "tripmap_wx_v1_";
+  const WEATHER_CACHE_PREFIX = "tripmap_wx_v2_";
   const ELEV_CACHE_PREFIX = "tripmap_elev_v1_";
   const PACK_STORAGE_PREFIX = "tripmap_pack_v1_";
   const WEATHER_TTL_MS = 20 * 60 * 1000; // 20 minutes
@@ -78,8 +79,15 @@
     };
   }
 
+  function extractTimeHHMM(isoStr) {
+    if (!isoStr || typeof isoStr !== "string") return "";
+    const parts = isoStr.split("T");
+    return parts[1] ? parts[1].slice(0, 5) : "";
+  }
+
   /**
-   * Fetches live temperature & weather code for all stops of a trip in a single Open-Meteo call
+   * Fetches Open-Meteo (Extended): live temp, feels-like, wind + 7-day forecast,
+   * daily sunrise/sunset, peak UV index, and rain probability for all stops in one batch call.
    */
   async function fetchTripWeather(trip) {
     const result = new Map();
@@ -115,23 +123,71 @@
 
     const lats = sorted.map((s) => Number(s.lat).toFixed(4)).join(",");
     const lngs = sorted.map((s) => Number(s.lng).toFixed(4)).join(",");
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,weather_code&timezone=auto`;
+    const currentParams =
+      "temperature_2m,apparent_temperature,weather_code,wind_speed_10m";
+    const dailyParams =
+      "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,wind_speed_10m_max";
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=${currentParams}&daily=${dailyParams}&forecast_days=7&timezone=auto`;
 
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Open-Meteo weather status ${res.status}`);
 
     const data = await res.json();
     const list = Array.isArray(data) ? data : [data];
-    const entries = list.map((item) => ({
-      tempC:
-        item && item.current && typeof item.current.temperature_2m === "number"
-          ? Math.round(item.current.temperature_2m)
-          : null,
-      code:
-        item && item.current && typeof item.current.weather_code === "number"
-          ? item.current.weather_code
-          : 0
-    }));
+
+    const entries = list.map((item) => {
+      const cur = (item && item.current) || {};
+      const d = (item && item.daily) || {};
+      const times = Array.isArray(d.time) ? d.time : [];
+
+      const days = times.map((dateStr, idx) => ({
+        date: dateStr,
+        code: Array.isArray(d.weather_code) ? Number(d.weather_code[idx]) || 0 : 0,
+        maxC:
+          Array.isArray(d.temperature_2m_max) &&
+          typeof d.temperature_2m_max[idx] === "number"
+            ? Math.round(d.temperature_2m_max[idx])
+            : null,
+        minC:
+          Array.isArray(d.temperature_2m_min) &&
+          typeof d.temperature_2m_min[idx] === "number"
+            ? Math.round(d.temperature_2m_min[idx])
+            : null,
+        sunrise: Array.isArray(d.sunrise) ? extractTimeHHMM(d.sunrise[idx]) : "",
+        sunset: Array.isArray(d.sunset) ? extractTimeHHMM(d.sunset[idx]) : "",
+        uvMax:
+          Array.isArray(d.uv_index_max) && typeof d.uv_index_max[idx] === "number"
+            ? Math.round(d.uv_index_max[idx])
+            : null,
+        rainProb:
+          Array.isArray(d.precipitation_probability_max) &&
+          typeof d.precipitation_probability_max[idx] === "number"
+            ? Math.round(d.precipitation_probability_max[idx])
+            : null,
+        windMaxKmh:
+          Array.isArray(d.wind_speed_10m_max) &&
+          typeof d.wind_speed_10m_max[idx] === "number"
+            ? Math.round(d.wind_speed_10m_max[idx])
+            : null
+      }));
+
+      return {
+        tempC:
+          typeof cur.temperature_2m === "number"
+            ? Math.round(cur.temperature_2m)
+            : null,
+        feelsLikeC:
+          typeof cur.apparent_temperature === "number"
+            ? Math.round(cur.apparent_temperature)
+            : null,
+        windKmh:
+          typeof cur.wind_speed_10m === "number"
+            ? Math.round(cur.wind_speed_10m)
+            : null,
+        code: typeof cur.weather_code === "number" ? cur.weather_code : 0,
+        days
+      };
+    });
 
     const payload = { ts: now, entries };
     memoryWeatherCache.set(cacheKey, payload);
@@ -150,15 +206,210 @@
       const entry = entries[idx];
       if (entry && typeof entry.tempC === "number") {
         const wmo = describeWmoCode(entry.code);
+        const hydratedDays = (entry.days || []).map((day) => {
+          const dw = describeWmoCode(day.code);
+          return {
+            ...day,
+            icon: dw.icon,
+            label: dw.label
+          };
+        });
         map.set(Number(stop.order), {
           tempC: entry.tempC,
+          feelsLikeC: entry.feelsLikeC,
+          windKmh: entry.windKmh,
           code: entry.code,
           icon: wmo.icon,
-          label: wmo.label
+          label: wmo.label,
+          days: hydratedDays
         });
       }
     });
     return map;
+  }
+
+  /**
+   * Resolves a stop's weather snapshot for a chosen day index (0 = Live Today, 1..6 = Forecast Day).
+   */
+  function getStopDayView(wxEntry, dayIdx = 0) {
+    if (!wxEntry) return null;
+    const days = Array.isArray(wxEntry.days) ? wxEntry.days : [];
+    const clampedIdx = Math.max(0, Math.min(Number(dayIdx) || 0, Math.max(0, days.length - 1)));
+    const dayObj = days[clampedIdx] || days[0] || null;
+
+    if (clampedIdx === 0 || !dayObj) {
+      return {
+        isLive: true,
+        dayIdx: 0,
+        icon: wxEntry.icon,
+        label: wxEntry.label,
+        badgeText: `${wxEntry.icon} ${wxEntry.tempC}°C`,
+        tempC: wxEntry.tempC,
+        feelsLikeC: wxEntry.feelsLikeC,
+        maxC: dayObj ? dayObj.maxC : null,
+        minC: dayObj ? dayObj.minC : null,
+        windKmh:
+          typeof wxEntry.windKmh === "number"
+            ? wxEntry.windKmh
+            : dayObj
+            ? dayObj.windMaxKmh
+            : null,
+        uvMax: dayObj ? dayObj.uvMax : null,
+        rainProb: dayObj ? dayObj.rainProb : null,
+        sunrise: dayObj ? dayObj.sunrise : "",
+        sunset: dayObj ? dayObj.sunset : ""
+      };
+    }
+
+    const tempRange =
+      typeof dayObj.maxC === "number" && typeof dayObj.minC === "number"
+        ? `${dayObj.maxC}°/${dayObj.minC}°`
+        : typeof dayObj.maxC === "number"
+        ? `${dayObj.maxC}°C`
+        : "";
+
+    return {
+      isLive: false,
+      dayIdx: clampedIdx,
+      icon: dayObj.icon,
+      label: dayObj.label,
+      badgeText: `${dayObj.icon} ${tempRange}`.trim(),
+      tempC: dayObj.maxC,
+      feelsLikeC: null,
+      maxC: dayObj.maxC,
+      minC: dayObj.minC,
+      windKmh: dayObj.windMaxKmh,
+      uvMax: dayObj.uvMax,
+      rainProb: dayObj.rainProb,
+      sunrise: dayObj.sunrise,
+      sunset: dayObj.sunset
+    };
+  }
+
+  function formatForecastDayChip(dateStr, idx) {
+    const i18n = window.TripI18n;
+    if (idx === 0) {
+      return i18n ? i18n.t("wxTodayLive") : "Today (Live)";
+    }
+    try {
+      const lang = i18n ? i18n.getLang() : "en";
+      const locale = lang === "he" ? "he-IL" : lang === "ru" ? "ru-RU" : "en-US";
+      const [y, m, d] = String(dateStr).split("-").map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      return new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        day: "numeric"
+      }).format(dt);
+    } catch (_) {
+      return dateStr;
+    }
+  }
+
+  function buildForecastStripHtml(weatherMap, selectedDayIdx = 0) {
+    if (!(weatherMap instanceof Map) || weatherMap.size === 0) return "";
+    const firstEntry = weatherMap.values().next().value;
+    if (!firstEntry || !Array.isArray(firstEntry.days) || firstEntry.days.length === 0) {
+      return "";
+    }
+
+    const i18n = window.TripI18n;
+    const clampedIdx = Math.max(
+      0,
+      Math.min(Number(selectedDayIdx) || 0, firstEntry.days.length - 1)
+    );
+
+    // Aggregate route peak UV, max wind, max rain% & representative sunrise/sunset across stops for the selected day
+    let sunrise = "";
+    let sunset = "";
+    let peakUv = null;
+    let peakWind = null;
+    let peakRain = null;
+
+    weatherMap.forEach((entry) => {
+      const snap = getStopDayView(entry, clampedIdx);
+      if (!snap) return;
+      if (!sunrise && snap.sunrise) sunrise = snap.sunrise;
+      if (!sunset && snap.sunset) sunset = snap.sunset;
+      if (typeof snap.uvMax === "number") {
+        peakUv = peakUv === null ? snap.uvMax : Math.max(peakUv, snap.uvMax);
+      }
+      if (typeof snap.windKmh === "number") {
+        peakWind = peakWind === null ? snap.windKmh : Math.max(peakWind, snap.windKmh);
+      }
+      if (typeof snap.rainProb === "number") {
+        peakRain = peakRain === null ? snap.rainProb : Math.max(peakRain, snap.rainProb);
+      }
+    });
+
+    const dayChipsHtml = firstEntry.days
+      .map((day, idx) => {
+        const active = idx === clampedIdx;
+        const label = formatForecastDayChip(day.date, idx);
+        return `
+          <button
+            type="button"
+            class="wx-day-chip ${active ? "is-active" : ""}"
+            data-wx-day="${idx}"
+            aria-pressed="${active}"
+          >
+            <span>${escapeHtml(day.icon)}</span>
+            <span>${escapeHtml(label)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    const summaryPills = [];
+    if (sunrise) {
+      summaryPills.push(
+        `<span class="wx-meta-tag">🌅 ${escapeHtml(
+          i18n ? i18n.t("wxSunrise", sunrise) : `Sunrise ${sunrise}`
+        )}</span>`
+      );
+    }
+    if (sunset) {
+      summaryPills.push(
+        `<span class="wx-meta-tag">🌇 ${escapeHtml(
+          i18n ? i18n.t("wxSunset", sunset) : `Sunset ${sunset}`
+        )}</span>`
+      );
+    }
+    if (peakUv !== null) {
+      const uvWarn = peakUv >= 6 ? "wx-meta-tag--warn" : "";
+      summaryPills.push(
+        `<span class="wx-meta-tag ${uvWarn}">☀️ ${escapeHtml(
+          i18n ? i18n.t("wxUv", peakUv) : `UV ${peakUv}`
+        )}</span>`
+      );
+    }
+    if (peakWind !== null) {
+      summaryPills.push(
+        `<span class="wx-meta-tag">💨 ${escapeHtml(
+          i18n ? i18n.t("wxWind", peakWind) : `${peakWind} km/h`
+        )}</span>`
+      );
+    }
+    if (peakRain !== null && peakRain > 0) {
+      const rainHighlight = peakRain >= 30 ? "wx-meta-tag--rain" : "";
+      summaryPills.push(
+        `<span class="wx-meta-tag ${rainHighlight}">💧 ${escapeHtml(
+          i18n ? i18n.t("wxRainProb", peakRain) : `${peakRain}% rain`
+        )}</span>`
+      );
+    }
+
+    return `
+      <div class="wx-forecast-box">
+        <div class="wx-day-strip" role="group" aria-label="${escapeHtml(
+          i18n ? i18n.t("wxForecastLabel") : "7-Day Weather"
+        )}">
+          ${dayChipsHtml}
+        </div>
+        <div class="wx-summary-row">
+          ${summaryPills.join("")}
+        </div>
+      </div>
+    `;
   }
 
   /**
@@ -584,6 +835,8 @@
 
   window.TripExtras = {
     fetchTripWeather,
+    getStopDayView,
+    buildForecastStripHtml,
     fetchTripElevation,
     renderElevationChart,
     getPackingProgress,

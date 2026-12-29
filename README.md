@@ -8,6 +8,9 @@ Responsive (phone + desktop) interactive map website for guided trips across Isr
 
 - **Phone & Desktop Ready:** Fixed sidebar + full map on computers; full-screen map + draggable/collapsible bottom sheet on phones.
 - **100% Free Interactive Map & Real Road Routing:** Powered by Leaflet, public ArcGIS basemaps, OpenFreeMap vector tiles, and OSRM road directions (no paid API key required).
+- **Nearby Traveler Essentials (Overpass API):** Filterable OpenStreetMap pins around stops for **Parking**, **Drinking Water**, **Restrooms**, **Viewpoints**, and **Cafes & Food**—with one-tap category toggles and **Hide / All** controls directly on the map.
+- **Live Precipitation Radar (RainViewer API):** Toggleable live & past 2-hour animated rain/snow radar overlay on the map with Play/Pause animation, frame scrubber, and one-tap show/hide filtering.
+- **Extended Weather, 7-Day Forecast & Solar Times (Open-Meteo):** Interactive 7-day forecast switcher, exact sunrise & sunset times, wind speed, peak UV warnings, rain probability, and filterable per-stop weather callout pills directly on the map.
 - **Two-Way Map ↔ Schedule Sync:** Click any timeline stop to fly to its map pin and open its popup, or tap any pin to highlight and scroll to its schedule card.
 - **Waze & Google Maps Navigation:** Direct turn-by-turn links on every stop.
 - **Swipeable Photo Lightbox:** Mobile touch swipe, keyboard navigation, lazy-loaded thumbnails, and offline scenic fallback cards.
@@ -70,9 +73,10 @@ Drop `.jpg` or `.webp` photos into `images/trips/` and reference them in `data/t
 
 ---
 
-## APIs & External Services
+## Project Documentation
 
-See **[APIS.md](APIS.md)** for a complete list of every map, routing, live weather, elevation, geolocation, and navigation API used in this project and its purpose.
+- **[APIS.md](APIS.md)** — Complete list of every map, routing, live weather, elevation, geolocation, and navigation API used in this project and its purpose.
+- **[DELTA_REPORT.md](DELTA_REPORT.md)** — Version monitoring and detailed delta changelog starting from `v1.0.0`.
 
 ---
 

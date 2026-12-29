@@ -19,12 +19,14 @@ This document lists every external API, map tile server, routing engine, weather
 
 ---
 
-## 2. Road Routing, Live Weather, Terrain Elevation & Location APIs (Free, No Key)
+## 2. Road Routing, Points of Interest, Live Weather, Terrain Elevation & Location APIs (Free, No Key)
 
 | API Name | Endpoint | Purpose in Project | Caching / Notes | Used In |
 | :--- | :--- | :--- | :--- | :--- |
+| **Overpass API (OpenStreetMap)** | `https://overpass-api.de/api/interpreter` *(with automatic failover to `lz4.overpass-api.de` & `overpass.kumi.systems`)* | Queries nearby traveler amenities within `950m` of trip stops (**Parking**, **Drinking Water**, **Restrooms**, **Viewpoints**, and **Cafes & Food**), filterable live on the map. | Cached for **30 minutes** in `sessionStorage` + memory; deduplicated & proximity-ranked per stop. | `js/overpass.js`, `js/map.js`, `js/app.js` |
+| **RainViewer Weather Maps API v2** | `https://api.rainviewer.com/public/weather-maps.json` + `{host}{path}/256/{z}/{x}/{y}/2/1_1.png` | Live & past 2-hour animated precipitation radar overlay (rain + snow) directly on the map, toggled ON/OFF via the **Radar** filter button and controlled with a Play/Pause timeline scrubber. | Metadata refreshed every **8 minutes**; uses `maxNativeZoom: 7` upscaling and Universal Blue scheme `2` (`1_1` smooth+snow). | `js/radar.js`, `js/map.js`, `js/app.js` |
 | **OSRM (Open Source Routing Machine)** | `https://router.project-osrm.org/route/v1/driving/{lng,lat;...}?overview=full&geometries=geojson` | Traces real driving road routes along Israel highways/streets between stops and calculates total driving distance (`km`) and road duration. | Cached in `sessionStorage` + memory; falls back to direct dashed stop-to-stop path if offline. | `js/map.js` |
-| **Open-Meteo Weather Forecast API** | `https://api.open-meteo.com/v1/forecast?latitude=...&longitude=...&current=temperature_2m,weather_code&timezone=auto` | Fetches **real-time current temperature (`°C`) and WMO sky condition codes** for every stop of the selected trip in a single batch call. | Cached for **20 minutes** in `sessionStorage` to keep trip switching instant. | `js/extras.js` |
+| **Open-Meteo Weather Forecast API (Extended)** | `https://api.open-meteo.com/v1/forecast?latitude=...&longitude=...&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,wind_speed_10m_max&forecast_days=7&timezone=auto` | Fetches **live temperature, feels-like, and wind speed** plus a **7-day daily forecast, exact sunrise & sunset times, peak UV index, and rain probability** for every stop in a single batch call—powering the 7-day forecast selector, stop popups, and filterable on-map weather callout badges. | Cached for **20 minutes** in `sessionStorage` (`tripmap_wx_v2_`) to keep trip & day switching instant. | `js/extras.js`, `js/map.js`, `js/app.js` |
 | **Open-Meteo Elevation API** | `https://api.open-meteo.com/v1/elevation?latitude=...&longitude=...` | Fetches terrain altitude in meters (including below-sea-level points like `-420m` at the Dead Sea and `-210m` at the Sea of Galilee) to draw the interactive SVG **Elevation** profile chart. | Sampled up to ~40 points per route and cached in `sessionStorage`. | `js/extras.js` |
 | **GeoJS IP Geolocation API** | `https://get.geojs.io/v1/ip/geo.json` | Approximate city-level network location fallback for the **My GPS** button *only* when user permission is granted (`POSITION_UNAVAILABLE` / `TIMEOUT`) on desktop/laptop computers without GPS hardware or Wi-Fi triangulation. | Free, CORS-enabled, keyless; never called if user denies location permission. | `js/map.js` |
 
@@ -34,6 +36,8 @@ This document lists every external API, map tile server, routing engine, weather
 
 | Config Key in `js/config.js` | API Endpoint | Purpose When Configured |
 | :--- | :--- | :--- |
+| `OVERPASS_API_URL` | Custom Overpass `/api/interpreter` URL | Prepends a custom Overpass instance ahead of the default public mirrors (`overpass-api.de`, `lz4.overpass-api.de`, `overpass.kumi.systems`). |
+| `RAINVIEWER_API_URL` | Custom RainViewer `weather-maps.json` URL | Overrides the default `https://api.rainviewer.com/public/weather-maps.json` metadata endpoint if desired. |
 | `OPENROUTESERVICE_API_KEY` | `https://api.openrouteservice.org/v2/directions/{profile}/geojson` | Replaces OSRM with **OpenRouteService** (free tier: 2,000 requests/day) and supports `"driving-car"`, `"foot-hiking"`, or `"cycling-regular"` profiles. |
 | `CARTO_API_KEY` | `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=...` | Unlocks the **CARTO Voyager** tile layer in the layer switcher. |
 | `MAPTILER_API_KEY` | `https://api.maptiler.com/maps/{streets-v2\|outdoor-v2}/{z}/{x}/{y}.png?key=...` | Unlocks **MapTiler Streets** and **MapTiler Hiking Topo** layers. |

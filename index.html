@@ -221,6 +221,43 @@
         <div id="route-status" class="route-pill" hidden aria-live="polite"></div>
 
         <div class="map-toolbar__actions">
+          <button
+            id="weather-overlay-btn"
+            class="map-fab map-fab--wx"
+            type="button"
+            aria-pressed="true"
+            title="Toggle stop weather callouts on map"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2"/>
+              <path d="M12 20v2"/>
+              <path d="m4.93 4.93 1.41 1.41"/>
+              <path d="m17.66 17.66 1.41 1.41"/>
+              <path d="M2 12h2"/>
+              <path d="M20 12h2"/>
+              <path d="m6.34 17.66-1.41 1.41"/>
+              <path d="m19.07 4.93-1.41 1.41"/>
+            </svg>
+            <span data-i18n="wxBtnLabel">Weather</span>
+          </button>
+
+          <button
+            id="rain-radar-btn"
+            class="map-fab map-fab--radar"
+            type="button"
+            aria-pressed="false"
+            title="Toggle live RainViewer precipitation radar"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
+              <path d="M16 14v6"/>
+              <path d="M8 14v6"/>
+              <path d="M12 16v6"/>
+            </svg>
+            <span data-i18n="radarBtnLabel">Radar</span>
+          </button>
+
           <button id="my-location-btn" class="map-fab" type="button" title="Show my current GPS location">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="7"/>
@@ -253,6 +290,23 @@
           </button>
         </div>
       </div>
+
+      <!-- Floating Overpass API (OpenStreetMap) Nearby Places Filter Bar -->
+      <div
+        id="poi-filter-bar"
+        class="poi-bar"
+        role="group"
+        aria-label="Filter nearby places on map"
+      ></div>
+
+      <!-- Floating RainViewer Live Radar Timeline & Filter Bar (visible when Radar is toggled ON) -->
+      <div
+        id="radar-player"
+        class="radar-player"
+        hidden
+        role="region"
+        aria-label="RainViewer live precipitation radar controls"
+      ></div>
     </section>
   </main>
 
@@ -350,6 +404,8 @@
   <script src="js/i18n.js"></script>
   <script src="js/map.js"></script>
   <script src="js/gallery.js"></script>
+  <script src="js/overpass.js"></script>
+  <script src="js/radar.js"></script>
   <script src="js/extras.js"></script>
   <script src="js/builder.js"></script>
   <script src="js/app.js"></script>
