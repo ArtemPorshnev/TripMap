@@ -599,8 +599,17 @@
     difficultyFilter: "all",
     activeTab: "itinerary",
     weatherByOrder: new Map(),
-    elevData: null
+    selectedWeatherDay: 0,
+    wxOverlayVisible: true,
+    elevData: null,
+    pois: [],
+    poisLoadedTripId: null,
+    poisLoading: false,
+    activePoiCategories: new Set(["parking", "water", "toilets", "viewpoint"])
   };
+
+  const POI_FILTER_STORAGE_KEY = "tripmap_poi_filter_v1";
+  const WX_OVERLAY_STORAGE_KEY = "tripmap_wx_overlay_v1";
 
   const els = {
     select: document.getElementById("trip-select"),
@@ -622,7 +631,9 @@
     timeline: document.getElementById("timeline-list"),
     stopsCount: document.getElementById("stops-count"),
     bookCta: document.getElementById("book-cta"),
+    wxOverlayBtn: document.getElementById("weather-overlay-btn"),
     myLocationBtn: document.getElementById("my-location-btn"),
+    poiFilterBar: document.getElementById("poi-filter-bar"),
     panel: document.getElementById("trip-panel"),
     sheetHandle: document.getElementById("sheet-handle"),
     sheetLabel: document.getElementById("sheet-summary-label"),
@@ -633,6 +644,7 @@
   let setMobileSheetState = null;
   let toastTimer = null;
   let extrasToken = 0;
+  let overpassToken = 0;
 
   async function loadTrips() {
     try {
@@ -1132,6 +1144,14 @@
       </button>
     `;
 
+    const forecastStripHtml =
+      window.TripExtras && typeof window.TripExtras.buildForecastStripHtml === "function"
+        ? window.TripExtras.buildForecastStripHtml(
+            state.weatherByOrder,
+            state.selectedWeatherDay
+          )
+        : "";
+
     // Render Trip Overview Card
     els.overview.innerHTML = `
       <h1 class="trip-overview__title">${escapeHtml(tripTitle)}</h1>
@@ -1147,11 +1167,20 @@
           i18n.t("meetLabel")
         )}</span> ${escapeHtml(tripMeet)}</span>
       </div>
+      ${forecastStripHtml}
       <div class="trip-overview__actions">
         ${galleryBtnHtml}
         ${shareBtnHtml}
       </div>
     `;
+
+    els.overview.querySelectorAll("[data-wx-day]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedWeatherDay = Number(btn.dataset.wxDay) || 0;
+        window.TripMapView.setWeatherDayIndex(state.selectedWeatherDay);
+        renderActiveTrip();
+      });
+    });
 
     const tripGalleryBtn = document.getElementById("open-trip-gallery");
     if (tripGalleryBtn) {
@@ -1175,7 +1204,13 @@
         const stopName = i18n.field(stop, "name");
         const stopDesc = i18n.field(stop, "description");
         const stopDuration = i18n.field(stop, "duration");
-        const wx = state.weatherByOrder.get(Number(stop.order));
+        const wxRaw = state.weatherByOrder.get(Number(stop.order));
+        const wxSnap =
+          wxRaw &&
+          window.TripExtras &&
+          typeof window.TripExtras.getStopDayView === "function"
+            ? window.TripExtras.getStopDayView(wxRaw, state.selectedWeatherDay)
+            : null;
         const elevMeters =
           state.elevData &&
           state.elevData.stopElevMap &&
@@ -1183,10 +1218,21 @@
             ? state.elevData.stopElevMap[stop.order]
             : null;
 
-        const wxHtml = wx
-          ? `<span class="timeline-item__wx" title="${escapeHtml(wx.label)}">${escapeHtml(
-              `${wx.icon} ${wx.tempC}°C`
-            )}</span>`
+        const wxTooltipParts = [];
+        if (wxSnap) {
+          wxTooltipParts.push(wxSnap.label);
+          if (typeof wxSnap.windKmh === "number") {
+            wxTooltipParts.push(i18n.t("wxWind", wxSnap.windKmh));
+          }
+          if (typeof wxSnap.uvMax === "number") {
+            wxTooltipParts.push(i18n.t("wxUv", wxSnap.uvMax));
+          }
+        }
+
+        const wxHtml = wxSnap
+          ? `<span class="timeline-item__wx" title="${escapeHtml(
+              wxTooltipParts.join(" • ")
+            )}">${escapeHtml(wxSnap.badgeText)}</span>`
           : "";
         const elevHtml =
           elevMeters !== null
@@ -1405,12 +1451,12 @@
     if (!trip || !window.TripExtras) return;
     const token = ++extrasToken;
 
-    // 1. Live weather per stop
+    // 1. Live + 7-day extended weather per stop
     window.TripExtras.fetchTripWeather(trip)
       .then((wxMap) => {
         if (token !== extrasToken || trip.id !== state.activeTripId) return;
         state.weatherByOrder = wxMap;
-        window.TripMapView.setStopWeather(wxMap);
+        window.TripMapView.setStopWeather(wxMap, state.selectedWeatherDay);
         renderActiveTrip();
       })
       .catch(() => {
@@ -1430,6 +1476,170 @@
       });
   }
 
+  /**
+   * Overpass API Nearby Places Filter Bar & Fetch Coordinator
+   */
+  function loadSavedPoiCategories() {
+    try {
+      const raw = localStorage.getItem(POI_FILTER_STORAGE_KEY);
+      if (raw !== null) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          state.activePoiCategories = new Set(arr.map(String));
+        }
+      }
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  function savePoiCategories() {
+    try {
+      localStorage.setItem(
+        POI_FILTER_STORAGE_KEY,
+        JSON.stringify([...state.activePoiCategories])
+      );
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  function renderPoiFilterBar() {
+    if (!els.poiFilterBar || !window.TripOverpass) return;
+    const i18n = window.TripI18n;
+    const categories = window.TripOverpass.getCategories();
+
+    const countsByCat = new Map();
+    state.pois.forEach((p) => {
+      countsByCat.set(p.category, (countsByCat.get(p.category) || 0) + 1);
+    });
+
+    const hasLoadedForActive = state.poisLoadedTripId === state.activeTripId;
+    const anyActive = state.activePoiCategories.size > 0;
+
+    const chipsHtml = categories
+      .map((cat) => {
+        const isActive = state.activePoiCategories.has(cat.id);
+        const count = countsByCat.get(cat.id) || 0;
+        const countBadge =
+          hasLoadedForActive && count > 0
+            ? `<span class="poi-chip__count">${count}</span>`
+            : "";
+
+        return `
+          <button
+            type="button"
+            class="poi-chip ${isActive ? "is-active" : ""}"
+            style="--poi-color: ${escapeHtml(cat.color)}"
+            data-poi-cat="${escapeHtml(cat.id)}"
+            aria-pressed="${isActive}"
+          >
+            <span class="poi-chip__icon" aria-hidden="true">${cat.iconSvg}</span>
+            <span>${escapeHtml(i18n.t(cat.i18nKey))}</span>
+            ${countBadge}
+          </button>
+        `;
+      })
+      .join("");
+
+    const bulkBtnHtml = anyActive
+      ? `
+        <button type="button" class="poi-chip poi-chip--bulk" data-poi-bulk="hide">
+          <span>&times; ${escapeHtml(i18n.t("poiHideAll"))}</span>
+        </button>
+      `
+      : `
+        <button type="button" class="poi-chip poi-chip--bulk" data-poi-bulk="all">
+          <span>+ ${escapeHtml(i18n.t("poiShowAll"))}</span>
+        </button>
+      `;
+
+    els.poiFilterBar.innerHTML = `
+      <span class="poi-bar__label ${state.poisLoading ? "is-loading" : ""}">
+        <span class="poi-bar__dot" aria-hidden="true"></span>
+        <span>${escapeHtml(
+          state.poisLoading ? i18n.t("poiLoading") : i18n.t("poiBarLabel")
+        )}</span>
+      </span>
+      ${chipsHtml}
+      ${bulkBtnHtml}
+    `;
+
+    els.poiFilterBar.querySelectorAll("[data-poi-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catId = btn.dataset.poiCat;
+        if (state.activePoiCategories.has(catId)) {
+          state.activePoiCategories.delete(catId);
+        } else {
+          state.activePoiCategories.add(catId);
+        }
+        savePoiCategories();
+        applyPoiFilterChanges();
+      });
+    });
+
+    const bulkBtn = els.poiFilterBar.querySelector("[data-poi-bulk]");
+    if (bulkBtn) {
+      bulkBtn.addEventListener("click", () => {
+        if (bulkBtn.dataset.poiBulk === "hide") {
+          state.activePoiCategories.clear();
+        } else {
+          categories.forEach((c) => state.activePoiCategories.add(c.id));
+        }
+        savePoiCategories();
+        applyPoiFilterChanges();
+      });
+    }
+  }
+
+  async function refreshPoisForTrip(trip) {
+    if (!trip || !window.TripOverpass) return;
+
+    // If all filters are currently hidden, clear pins and defer network request until user enables one
+    if (state.activePoiCategories.size === 0) {
+      window.TripMapView.setPoiCategoryFilter(state.activePoiCategories);
+      renderPoiFilterBar();
+      return;
+    }
+
+    // If already loaded for this trip, filter immediately in memory (0ms)
+    if (state.poisLoadedTripId === trip.id) {
+      window.TripMapView.setPois(state.pois, state.activePoiCategories);
+      renderPoiFilterBar();
+      return;
+    }
+
+    const token = ++overpassToken;
+    state.poisLoading = true;
+    renderPoiFilterBar();
+
+    try {
+      const items = await window.TripOverpass.fetchTripPois(trip);
+      if (token !== overpassToken || trip.id !== state.activeTripId) return;
+      state.pois = items;
+      state.poisLoadedTripId = trip.id;
+      state.poisLoading = false;
+      window.TripMapView.setPois(items, state.activePoiCategories);
+      renderPoiFilterBar();
+    } catch (_) {
+      if (token !== overpassToken || trip.id !== state.activeTripId) return;
+      state.poisLoading = false;
+      renderPoiFilterBar();
+      showToast(window.TripI18n.t("poiErrorToast"), 3400);
+    }
+  }
+
+  function applyPoiFilterChanges() {
+    const active = getActiveTrip();
+    if (!active) return;
+    if (state.activePoiCategories.size > 0 && state.poisLoadedTripId !== active.id) {
+      refreshPoisForTrip(active);
+      return;
+    }
+    window.TripMapView.setPoiCategoryFilter(state.activePoiCategories);
+    renderPoiFilterBar();
+  }
+
   function selectTrip(tripId, options = {}) {
     if (!tripId || (tripId === state.activeTripId && !options.force)) return;
     const target = state.trips.find((t) => t.id === tripId);
@@ -1439,14 +1649,22 @@
     state.selectedStopOrder = null;
     state.weatherByOrder = new Map();
     state.elevData = null;
+    state.pois = [];
+    state.poisLoadedTripId = null;
+    state.poisLoading = false;
     renderSelectors();
     renderActiveTrip();
+    renderPoiFilterBar();
     syncUrlState();
 
     window.TripMapView.renderTrip(target, {
       animate: options.animate !== false
     });
     refreshTripWeatherAndElevation(target, null);
+    refreshPoisForTrip(target);
+    if (window.TripAssistant) {
+      window.TripAssistant.onTripChanged(target.id);
+    }
   }
 
   /**
@@ -1577,7 +1795,47 @@
     }
   }
 
+  function updateWeatherOverlayBtnUi() {
+    if (!els.wxOverlayBtn) return;
+    els.wxOverlayBtn.classList.toggle("is-active", state.wxOverlayVisible);
+    els.wxOverlayBtn.setAttribute("aria-pressed", String(state.wxOverlayVisible));
+    if (window.TripI18n) {
+      els.wxOverlayBtn.title = window.TripI18n.t("wxBtnTitle");
+    }
+  }
+
+  function initWeatherOverlayFilter() {
+    try {
+      const saved = localStorage.getItem(WX_OVERLAY_STORAGE_KEY);
+      if (saved === "0") state.wxOverlayVisible = false;
+      else if (saved === "1") state.wxOverlayVisible = true;
+    } catch (_) {
+      // Ignore storage errors
+    }
+
+    window.TripMapView.setWeatherOverlayVisible(state.wxOverlayVisible);
+    updateWeatherOverlayBtnUi();
+
+    if (els.wxOverlayBtn) {
+      els.wxOverlayBtn.addEventListener("click", () => {
+        state.wxOverlayVisible = !state.wxOverlayVisible;
+        try {
+          localStorage.setItem(
+            WX_OVERLAY_STORAGE_KEY,
+            state.wxOverlayVisible ? "1" : "0"
+          );
+        } catch (_) {
+          // Ignore storage errors
+        }
+        window.TripMapView.setWeatherOverlayVisible(state.wxOverlayVisible);
+        updateWeatherOverlayBtnUi();
+      });
+    }
+  }
+
   function initPhase6Features() {
+    initWeatherOverlayFilter();
+
     // 1. Segmented Tabs
     [els.tabBtnItinerary, els.tabBtnElevation, els.tabBtnPacking].forEach((btn) => {
       if (!btn) return;
@@ -1652,7 +1910,29 @@
       });
     }
 
-    // 5. Register Offline PWA Service Worker on http/https
+    // 5. Initialize RainViewer Live Precipitation Radar Overlay & Filter
+    if (window.TripRadar) {
+      window.TripRadar.init({
+        map: window.TripMapView.getMap(),
+        showToast
+      });
+    }
+
+    // 6. Initialize Floating AI Tour Guide Assistant (Cloudflare Worker -> Gemini API)
+    if (window.TripAssistant) {
+      window.TripAssistant.init({
+        getContext: () => ({
+          activeTrip: getActiveTrip(),
+          allTrips: state.trips,
+          weatherByOrder: state.weatherByOrder,
+          selectedWeatherDay: state.selectedWeatherDay,
+          elevData: state.elevData,
+          pois: state.pois
+        })
+      });
+    }
+
+    // 7. Register Offline PWA Service Worker on http/https
     if (
       "serviceWorker" in navigator &&
       (window.location.protocol === "http:" || window.location.protocol === "https:")
@@ -1666,12 +1946,14 @@
   }
 
   async function bootstrap() {
+    loadSavedPoiCategories();
     window.TripI18n.init();
     window.TripMapView.initMap();
     window.TripGallery.init();
     initMobileBottomSheet();
     initSearchAndFilters();
     initPhase6Features();
+    renderPoiFilterBar();
 
     // Map pin -> Timeline list two-way sync
     window.TripMapView.onStopSelect((stopOrder) => {
@@ -1680,23 +1962,42 @@
 
     // Re-render UI & map popups smoothly when toggling EN / HE / RU
     window.TripI18n.onChange(() => {
-      // Re-localize cached weather descriptions into new language
+      // Re-localize cached live & 7-day weather descriptions into new language
       const active = getActiveTrip();
       if (active && state.weatherByOrder.size > 0 && window.TripExtras) {
         const updatedWx = new Map();
         state.weatherByOrder.forEach((val, key) => {
           const wmo = window.TripExtras.describeWmoCode(val.code);
-          updatedWx.set(key, { ...val, icon: wmo.icon, label: wmo.label });
+          const localizedDays = Array.isArray(val.days)
+            ? val.days.map((d) => {
+                const dw = window.TripExtras.describeWmoCode(d.code);
+                return { ...d, icon: dw.icon, label: dw.label };
+              })
+            : [];
+          updatedWx.set(key, {
+            ...val,
+            icon: wmo.icon,
+            label: wmo.label,
+            days: localizedDays
+          });
         });
         state.weatherByOrder = updatedWx;
-        window.TripMapView.setStopWeather(updatedWx);
+        window.TripMapView.setStopWeather(updatedWx, state.selectedWeatherDay);
       }
 
+      updateWeatherOverlayBtnUi();
       renderFilterControls();
       renderSelectors();
       renderActiveTrip();
+      renderPoiFilterBar();
       updateMobileSheetHint();
       window.TripMapView.refreshLocalization();
+      if (window.TripRadar) {
+        window.TripRadar.refreshLocalization();
+      }
+      if (window.TripAssistant) {
+        window.TripAssistant.refreshLocalization();
+      }
       syncUrlState();
     });
 
@@ -1719,6 +2020,10 @@
         matchedTrip,
         window.TripMapView.getActiveRoadLatLngs()
       );
+      refreshPoisForTrip(matchedTrip);
+      if (window.TripAssistant) {
+        window.TripAssistant.onTripChanged(matchedTrip.id);
+      }
 
       // If URL deep-linked to a specific stop (?trip=...&stop=3), focus it automatically
       if (
