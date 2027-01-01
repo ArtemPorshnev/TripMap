@@ -3,8 +3,8 @@
  * Uses Network-First for app files & trips.json (so GitHub Pages deploys show up immediately
  * when online, while still working offline in low-signal desert/hiking areas).
  */
-const SHELL_CACHE = "tripmap-shell-v5";
-const RUNTIME_CACHE = "tripmap-runtime-v5";
+const SHELL_CACHE = "tripmap-shell-v6";
+const RUNTIME_CACHE = "tripmap-runtime-v6";
 
 const SHELL_ASSETS = [
   "./",
@@ -18,6 +18,7 @@ const SHELL_ASSETS = [
   "./js/radar.js",
   "./js/extras.js",
   "./js/builder.js",
+  "./js/assistant.js",
   "./js/app.js",
   "./data/trips.json",
   "./favicon.svg",

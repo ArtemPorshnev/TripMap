@@ -1662,6 +1662,9 @@
     });
     refreshTripWeatherAndElevation(target, null);
     refreshPoisForTrip(target);
+    if (window.TripAssistant) {
+      window.TripAssistant.onTripChanged(target.id);
+    }
   }
 
   /**
@@ -1915,7 +1918,21 @@
       });
     }
 
-    // 6. Register Offline PWA Service Worker on http/https
+    // 6. Initialize Floating AI Tour Guide Assistant (Cloudflare Worker -> Gemini API)
+    if (window.TripAssistant) {
+      window.TripAssistant.init({
+        getContext: () => ({
+          activeTrip: getActiveTrip(),
+          allTrips: state.trips,
+          weatherByOrder: state.weatherByOrder,
+          selectedWeatherDay: state.selectedWeatherDay,
+          elevData: state.elevData,
+          pois: state.pois
+        })
+      });
+    }
+
+    // 7. Register Offline PWA Service Worker on http/https
     if (
       "serviceWorker" in navigator &&
       (window.location.protocol === "http:" || window.location.protocol === "https:")
@@ -1978,6 +1995,9 @@
       if (window.TripRadar) {
         window.TripRadar.refreshLocalization();
       }
+      if (window.TripAssistant) {
+        window.TripAssistant.refreshLocalization();
+      }
       syncUrlState();
     });
 
@@ -2001,6 +2021,9 @@
         window.TripMapView.getActiveRoadLatLngs()
       );
       refreshPoisForTrip(matchedTrip);
+      if (window.TripAssistant) {
+        window.TripAssistant.onTripChanged(matchedTrip.id);
+      }
 
       // If URL deep-linked to a specific stop (?trip=...&stop=3), focus it automatically
       if (

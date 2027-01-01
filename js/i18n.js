@@ -144,7 +144,24 @@
       wxUv: "UV {0}",
       wxRainProb: "{0}% rain",
       wxSunrise: "Sunrise {0}",
-      wxSunset: "Sunset {0}"
+      wxSunset: "Sunset {0}",
+      aiFabLabel: "Ask Guide",
+      aiFabTitle: "Ask AI Tour Guide about this trip",
+      aiTitle: "AI Tour Guide",
+      aiModeLive: "AI Live",
+      aiModeSmart: "Offline FAQ",
+      aiSubtitle: "Knows this route, live weather & nearby places",
+      aiWelcome:
+        "Hi! I'm your AI Tour Guide. Ask me anything about \"{0}\" — schedule, weather, what to wear, nearby parking/water, or compare other Israel trips.",
+      aiInputPlaceholder: "Ask a question about this trip...",
+      aiSendAria: "Send question",
+      aiThinking: "Thinking...",
+      aiWhatsAppBtn: "Ask Guide on WhatsApp",
+      aiErrorFallback: "Live AI couldn't be reached right now — here is what's on the page:",
+      aiChip1: "What should I bring?",
+      aiChip2: "Weather & what to wear?",
+      aiChip3: "Schedule & meeting point?",
+      aiChip4: "Which trip is easiest?"
     },
     he: {
       brandTitle: "מפת טיולים בישראל",
@@ -284,7 +301,24 @@
       wxUv: "קרינה {0}",
       wxRainProb: "{0}% גשם",
       wxSunrise: "זריחה {0}",
-      wxSunset: "שקיעה {0}"
+      wxSunset: "שקיעה {0}",
+      aiFabLabel: "שאל מדריך AI",
+      aiFabTitle: "שאלו את מדריך ה-AI על המסלול",
+      aiTitle: "מדריך טיולים AI",
+      aiModeLive: "AI חי",
+      aiModeSmart: "ללא חיבור",
+      aiSubtitle: "מכיר את המסלול, מזג האוויר ונקודות בסביבה",
+      aiWelcome:
+        "היי! אני מדריך ה-AI של האתר. שאלו אותי כל דבר על \"{0}\" – לו״ז, מזג אוויר, מה ללבוש ולהביא, חניה/מים בסביבה, או השוואה בין הטיולים.",
+      aiInputPlaceholder: "כתבו שאלה על הטיול...",
+      aiSendAria: "שליחת שאלה",
+      aiThinking: "חושב...",
+      aiWhatsAppBtn: "שיחה עם המדריך בוואטסאפ",
+      aiErrorFallback: "החיבור ל-AI לא זמין כרגע – הנה המידע מתוך הדף:",
+      aiChip1: "מה כדאי להביא?",
+      aiChip2: "מזג אוויר ומה ללבוש?",
+      aiChip3: "לו״ז ונקודת מפגש?",
+      aiChip4: "איזה מסלול הכי קל?"
     },
     ru: {
       brandTitle: "Туры по Израилю",
@@ -424,7 +458,24 @@
       wxUv: "УФ {0}",
       wxRainProb: "{0}% дождь",
       wxSunrise: "Восход {0}",
-      wxSunset: "Закат {0}"
+      wxSunset: "Закат {0}",
+      aiFabLabel: "AI-Гид",
+      aiFabTitle: "Спросить AI-гида об этом маршруте",
+      aiTitle: "AI-Гид по турам",
+      aiModeLive: "AI онлайн",
+      aiModeSmart: "Офлайн FAQ",
+      aiSubtitle: "Знает маршрут, погоду и места рядом",
+      aiWelcome:
+        "Привет! Я ваш AI-гид. Спросите меня о туре «{0}» — расписание, погода, что надеть и взять с собой, парковки/вода рядом, или какой маршрут лучше выбрать.",
+      aiInputPlaceholder: "Задайте вопрос о поездке...",
+      aiSendAria: "Отправить вопрос",
+      aiThinking: "Думаю...",
+      aiWhatsAppBtn: "Написать гиду в WhatsApp",
+      aiErrorFallback: "Онлайн-AI сейчас недоступен — вот данные со страницы:",
+      aiChip1: "Что взять с собой?",
+      aiChip2: "Погода и что надеть?",
+      aiChip3: "Расписание и встреча?",
+      aiChip4: "Какой тур самый лёгкий?"
     }
   };
 
