@@ -10,7 +10,7 @@
 
 | Version | Date | Git Ref / PR | Status | Summary of Scope |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pending** | 2026-12-29 | Working tree | *In Progress* | Added `DELTA_REPORT.md` version monitoring & changelog tracking. |
+| **Pending** | 2027-01-01 | Working tree | *In Progress* | Added `DELTA_REPORT.md`, **Overpass API** filter bar, **RainViewer Radar API**, **Open-Meteo (Extended)** 7-day forecast/solar/UV/wind & map callouts, and live **Google Gemini AI Tour Guide Assistant** via Cloudflare Worker (`tripmap-ai-guide`). |
 | **`v1.0.0`** | 2026-12-28 | `6bf172a` .. `0a4c576` (PR #1, PR #2) | **Released** | Initial full production release: responsive mobile/desktop map, real road routing, EN/HE/RU localization, photo lightbox, live weather, elevation chart, packing checklists, GPS locator, visual Trip Builder, offline PWA, and API documentation. |
 
 ---
@@ -21,7 +21,14 @@
 
 ### Added
 - **`DELTA_REPORT.md`** — Introduced structured version monitoring table, commit traceability, file-level delta tracking, and pending-change buffer starting from `v1.0.0`.
-- **`README.md`** — Linked `DELTA_REPORT.md` under project documentation.
+- **`js/overpass.js` (Overpass API Client)** — Added OpenStreetMap Overpass API integration querying **Parking**, **Drinking Water**, **Restrooms**, **Viewpoints**, and **Cafes & Food** within `950m` of trip stops, including automatic failover across 3 public Overpass mirrors, 30-minute `sessionStorage` caching, duplicate filtering, and proximity ranking.
+- **On-Map Nearby Places Filter Bar (`index.html`, `js/app.js`, `js/map.js`, `css/styles.css`, `js/i18n.js`)** — Added floating horizontally scrollable category filter pills with live item counts, individual category toggles, one-tap **Hide / All** filtering (`localStorage` persisted), localized EN/HE/RU POI popups (showing distance from nearest stop, Free/Paid & accessibility tags, opening hours, and Waze / Google Maps navigation buttons), and updated mobile Leaflet control spacing to prevent overlap.
+- **`js/radar.js` (RainViewer Live Precipitation Radar Overlay & Filter)** — Integrated RainViewer Weather Maps API v2 (`weather-maps.json` + Universal Blue `1_1` smooth/snow radar tiles with `maxNativeZoom: 7` upscaling) in a dedicated non-blocking Leaflet `radarPane` (`zIndex: 350`), complete with an on-map **Radar** filter toggle button (`#rain-radar-btn`), past 2-hour flicker-free Play/Pause animation, frame scrubber slider, `LIVE` timestamp badge, rain/snow mini-legend, `×` close filter button, and trilingual (`EN` / `עב` / `РУ`) responsive mobile/desktop UI.
+- **Open-Meteo (Extended) 7-Day Forecast, Solar/UV/Wind Metrics & Filterable Map Weather Callouts (`js/extras.js`, `js/map.js`, `js/app.js`, `index.html`, `css/styles.css`, `js/i18n.js`)** — Upgraded the Open-Meteo batch query to include `apparent_temperature`, `wind_speed_10m`, and 7-day `daily` (`temperature_2m_max/min`, `sunrise`, `sunset`, `uv_index_max`, `precipitation_probability_max`, `wind_speed_10m_max`); added an interactive **7-Day Forecast + Sunrise/Sunset/UV/Wind strip** in the trip overview, rich extended weather grids inside every stop's map popup, and floating per-stop weather callout pills on the map filterable ON/OFF via a new **Weather** toolbar button (`#weather-overlay-btn`).
+- **`cloudflare-worker/worker.js` & `js/assistant.js` (Live Google Gemini AI Tour Guide Assistant)** — Added floating trilingual (`EN` / `עב` RTL / `РУ`) AI Tour Guide chat widget connected to `https://tripmap-ai-guide.venshropmetra.workers.dev` (`gemini-2.5-flash` with encrypted `GEMINI_API_KEY` Cloudflare Secret). Automatically bundles 3 context layers (active route/stops/live Open-Meteo weather/elevation/Overpass POIs, full trips catalog, and optional `data/guide-skill.md`), quick-tap starter chips, WhatsApp handoff, and offline fallback.
+
+### Changed
+- **`APIS.md`, `README.md`, `js/config.js`, `sw.js`** — Documented Overpass API, RainViewer Weather Maps API v2, Open-Meteo (Extended), and Google Gemini Cloudflare Worker (`AI_WORKER_URL`); added **Step 1 — Create the Admin Guide Skill (`data/guide-skill.md`)** template to `README.md`; updated the PWA Service Worker shell (`tripmap-shell-v6`) to cache `./js/assistant.js`; and linked `DELTA_REPORT.md` in `README.md`.
 
 ---
 

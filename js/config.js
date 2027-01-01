@@ -17,6 +17,16 @@ window.TripConfig = {
   MAPTILER_API_KEY: "",
   GOOGLE_MAPS_API_KEY: "",
 
+  // Cloudflare Worker proxy URL for live Google Gemini AI Tour Guide chat
+  // (keeps GEMINI_API_KEY encrypted as a Cloudflare Secret — never exposed on GitHub Pages)
+  AI_WORKER_URL: "https://tripmap-ai-guide.venshropmetra.workers.dev",
+
+  // Optional custom Overpass API endpoint (defaults to overpass-api.de + public mirror failover)
+  OVERPASS_API_URL: "",
+
+  // Optional custom RainViewer Weather Maps JSON endpoint
+  RAINVIEWER_API_URL: "",
+
   // OpenRouteService routing profile: "driving-car" | "foot-hiking" | "cycling-regular"
   ROUTING_PROFILE: "driving-car",
 
